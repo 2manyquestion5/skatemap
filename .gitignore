@@ -1,0 +1,14 @@
+# Only what the website needs goes online. Everything else in this folder stays on this computer.
+/*
+!/.gitignore
+!/.gitattributes
+!/.nojekyll
+!/README.md
+!/index.html
+!/style.css
+!/sw.js
+!/manifest.json
+!/js/
+!/packs/
+!/vendor/
+.env*

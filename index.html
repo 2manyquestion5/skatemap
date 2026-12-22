@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skatemap</title>
+<!-- The page may only talk to its own address. The browser itself blocks everything else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="message" role="status" hidden></div>
+
+<div id="legend" hidden></div>
+<button id="lens" class="round" aria-label="See the city in colours" title="See the city in colours" hidden></button>
+
+<main id="dock" hidden>
+  <div id="trip"></div>
+  <div id="strip"></div>
+  <div id="dock-body"></div>
+</main>
+
+<section id="sheet" role="dialog" aria-label="skatemap" tabindex="-1" hidden></section>
+
+<dialog id="spot-dialog">
+  <form id="spot-form">
+    <h1>Add to this place</h1>
+    <label>Name <input name="name" required maxlength="80"></label>
+    <label>Kind
+      <select name="kind"><option>Note</option><option>Skatepark</option><option>Street spot</option><option>Good street</option><option>Bad street</option></select>
+    </label>
+    <label>Notes <textarea name="notes" rows="3"></textarea></label>
+    <label>Photo <input name="photo" type="file" accept="image/*"></label>
+    <div class="row"><button class="main">Save</button><button type="button" id="cancel-spot">Cancel</button></div>
+  </form>
+</dialog>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

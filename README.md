@@ -1,0 +1,60 @@
+# skatemap
+
+A map that finds your way from A to B the way *you* like it: on a board, on foot or by bike. It knows
+the surface, traffic, sidewalks, bike lanes and light of every street, and it learns how rough streets
+are from your own rides. It is a plain website, made to work without an account and without internet.
+
+## Try it
+
+In this folder:
+
+```
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Then open http://localhost:8000. A phone only gives a website its GPS and motion sensor over https,
+so recording on a phone works once the site is on GitHub Pages (or another https address).
+
+## What stays private
+
+- The browser may only talk to the address the site itself is on; the page blocks everything else.
+  There is no map company, no search service and no statistics.
+- The city is downloaded once (Groningen: 13 MB). After that, searching, planning and looking at the
+  map happen on your device.
+- Rides, notes, photos, marks and settings are saved in your browser. If you clear the browser's
+  data they are gone, so use "Save a copy" under You. That file shows where you have been.
+- Whoever hosts the site can see that somebody downloads it, as with every website.
+
+## How a route is chosen
+
+Every street gets a factor from your wishes: 2 means "I would go twice as far to avoid this". The
+route with the lowest total of length times factor wins, within the detour you allow. "Never" closes
+a street, except close to your start and end. The numbers behind this are in `js/routes.js`.
+
+Roughness goes from 0 (very smooth) to 10. For each street the best available answer is used:
+measured by you, reported by an OpenStreetMap mapper, predicted from streets with the same paving, or
+unknown. The app always says which one it is.
+
+What it does not know yet: hills (there is no height data), how busy a road really is (that comes from
+the kind of road and its speed limit), and roadworks.
+
+## City data
+
+Each city is a folder in `packs/`, made by the harvester (`../harvester`). See its README.
+
+## Files
+
+- `js/app.js`: the screens. A map with a street along the bottom (the dock); everything else is a sheet over it.
+- `js/strip.js`: the street seen from the side, which becomes your route unrolled
+- `js/drawings.js`: boards, bikes and shoes, drawn from their real sizes, and the colours of the app
+- `js/garage.js`, `js/wishes.js`, `js/card.js`: the garage, how you like to ride, and the street card
+- `js/map.js`: drawing and colouring the map
+- `js/routes.js`, `js/preferences.js`: routes and what you like
+- `js/roughness.js`, `js/gear.js`: how rough streets are and how your wheels feel it
+- `js/network.js`, `js/pack.js`, `js/search.js`: the streets, the city download, finding addresses
+- `js/recorder.js`, `js/store.js`: recording rides and saving on this device
+- `sw.js`: starting without internet
+- `vendor/`: MapLibre, PMTiles and the fonts, with their licences
+- `before-garage/`: the app as it was before the redesign of 22 December 2026, to look back at. It can go.
+- `areas/`, `data/`, `tools/`: from the first version, no longer used. They and `before-garage/` stay on the maker's
+  computer; `.gitignore` lists what goes online.
