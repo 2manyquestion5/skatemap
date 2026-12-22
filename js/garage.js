@@ -4,16 +4,14 @@ import * as store from "./store.js";
 import { GEAR_KINDS, feel } from "./gear.js";
 import { BOARDS, COLOURS, GRAPHICS, SIGNS, lookOf, sideView, wallView } from "./drawings.js";
 import { readShared } from "./ideas.js";
-import { metresBetween } from "./network.js";
 import { fill, make, say } from "./page.js";
+import { rideMetres } from "./ride.js";
 import { distance } from "./routes.js";
 import { groundOf } from "./roughness.js";
 import { sample } from "./strip.js";
 import { showWishes } from "./wishes.js";
 
 const date = (time) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-export const rideMetres = (ride) => ride.points.slice(1).reduce((sum, point, k) =>
-  sum + metresBetween([ride.points[k].lng, ride.points[k].lat], [point.lng, point.lat]), 0);
 const kilometres = (app, gear) => app.rides.filter((ride) => ride.gear === gear.id).reduce((sum, ride) => sum + rideMetres(ride), 0) / 1000;
 
 // Six drawings to choose from: for the first start, and for something new on the wall.

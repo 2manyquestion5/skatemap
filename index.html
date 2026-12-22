@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>skatemap</title>
-<!-- The page may only talk to its own address. The browser itself blocks everything else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<!-- The page may only talk to its own address, and to PDOK for the satellite photo, which is off until
+     you switch it on. The browser itself blocks everything else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://service.pdok.nl; connect-src 'self' data: blob: https://service.pdok.nl; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <link rel="manifest" href="manifest.json">
@@ -26,6 +27,8 @@
 </main>
 
 <section id="sheet" role="dialog" aria-label="skatemap" tabindex="-1" hidden></section>
+
+<button id="pocket" aria-label="Your ride is being recorded. Hold to open" hidden></button>
 
 <dialog id="spot-dialog">
   <form id="spot-form">

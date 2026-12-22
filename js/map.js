@@ -62,6 +62,26 @@ export const collection = (features = []) => ({ type: "FeatureCollection", featu
 export const lineShape = (line, properties = {}) => ({ type: "Feature", properties, geometry: { type: "LineString", coordinates: line } });
 export const pointShape = (point, properties = {}) => ({ type: "Feature", properties, geometry: { type: "Point", coordinates: point } });
 
+// ---- the aerial photo: the only thing that comes from another address, and only when you switch it on
+
+export const aerialTile = (z, x, y) => "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/" + [z, x, y].join("/") + ".jpeg";
+
+export function showAerial(map, on) {
+  if (on && !map.getSource("aerial")) {
+    map.addSource("aerial", { type: "raster", tiles: [aerialTile("{z}", "{x}", "{y}")], tileSize: 256, maxzoom: 21, attribution: "Aerial photo: Beeldmateriaal Nederland, PDOK, CC BY 4.0" });
+    map.addLayer({ id: "aerial", type: "raster", source: "aerial" }, "streets-edge");
+  } else if (!on && map.getSource("aerial")) {       // gone, so that nothing is asked any more
+    map.removeLayer("aerial");
+    map.removeSource("aerial");
+  }
+  map.setPaintProperty("streets-edge", "line-opacity", on ? 0 : 1);
+  map.setPaintProperty("rides", "line-color", on ? "#ffffff" : INK);
+  map.setPaintProperty("rides-missed", "line-color", on ? "#ffffff" : INK);
+  drawnOver = on;
+  colourBy(map, coloured);
+}
+let drawnOver = false, coloured = "none";
+
 const byZoom = (...stops) => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops];
 const bySize = (a, b, c, d) => ["match", ["get", "size"], 3, a, 2, b, 1, c, d];
 
@@ -101,7 +121,8 @@ export function makeMap(pack) {
         paint: { "line-color": "#c4cacd", "line-width": byZoom(13, bySize(3.4, 2.6, 1.6, 1.2), 18, bySize(18, 14, 9, 6)) } },
       { id: "streets", type: "line", source: "streets", layout: round,
         paint: { "line-color": "#ffffff", "line-width": byZoom(10, bySize(1.2, 0.5, 0.2, 0.2), 13, bySize(2.4, 1.6, 0.9, 0.8), 18, bySize(16, 12, 7, 4.5)) } },
-      { id: "rides", type: "line", source: "rides", layout: { ...round, visibility: "none" }, paint: { "line-color": INK, "line-width": 3, "line-opacity": 0.7 } },
+      { id: "rides", type: "line", source: "rides", filter: ["!", ["has", "missed"]], layout: { ...round, visibility: "none" }, paint: { "line-color": INK, "line-width": 3, "line-opacity": 0.7 } },
+      { id: "rides-missed", type: "line", source: "rides", filter: ["has", "missed"], layout: { visibility: "none" }, paint: { "line-color": INK, "line-width": 2, "line-opacity": 0.7, "line-dasharray": [1.5, 2.5] } },
       { id: "chosen", type: "line", source: "chosen", layout: round, paint: { "line-color": "#f2a600", "line-width": 11, "line-opacity": 0.55 } },
       { id: "others", type: "line", source: "others", layout: round, paint: { "line-color": INK, "line-width": 4, "line-opacity": 0.45 } },
       { id: "yours-edge", type: "line", source: "yours", layout: round, paint: { "line-color": INK, "line-width": 11 } },
@@ -138,6 +159,8 @@ function rampSign() {
 
 export function colourBy(map, view) {
   const { steps: known } = VIEWS[view];
+  coloured = view;
+  map.setPaintProperty("streets", "line-opacity", drawnOver && !known.length ? 0 : 1);
   map.setPaintProperty("streets", "line-color", known.length
     ? ["match", ["get", view], ...known.slice(0, -1).flatMap(([, colour], step) => [step, colour]), known.at(-1)[1]] : "#ffffff");
 }

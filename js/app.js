@@ -6,20 +6,25 @@
 
 import * as store from "./store.js";
 import { FIRST_GEAR, GEAR_KINDS, feel, suggestedLimits } from "./gear.js";
-import { SIGNS, lookOf, readableOn, sideView } from "./drawings.js";
-import { VIEWS, collection, colourBy, lineShape, makeMap, pointShape, streetShapes } from "./map.js";
+import { BOARDS, SIGNS, lookOf, readableOn, sideView } from "./drawings.js";
+import { VIEWS, collection, colourBy, lineShape, makeMap, pointShape, showAerial, streetShapes } from "./map.js";
 import { Network, metresBetween } from "./network.js";
 import { loadPack } from "./pack.js";
 import { $, fill, make, say } from "./page.js";
 import { MODES, NEVERS, firstPreferences } from "./preferences.js";
 import { startRecorder } from "./recorder.js";
+import { QUIET, at, pieces, rideMetres, ridesOn } from "./ride.js";
+import { allowSound, play } from "./sound.js";
+import { connectPocket, inPocket, outOfPocket, pocketSays, toPocket } from "./pocket.js";
+import { carryName, fromBefore, isDark, isKnown, showCarry } from "./carry.js";
+import { loadLooks } from "./look.js";
 import { estimate } from "./roughness.js";
 import { BUSY, Planner, distance, reasons, sameRoute } from "./routes.js";
 import { Search } from "./search.js";
 import { Strip } from "./strip.js";
 import { showPlace, showStreet } from "./card.js";
 import { showIdeas, showShared } from "./ideas.js";
-import { kindPicker, rideMetres, showGarage } from "./garage.js";
+import { kindPicker, showGarage } from "./garage.js";
 
 const AREA = "groningen";
 
@@ -129,6 +134,7 @@ function go(screen) {
 const round = (label, sign, onclick, extra = "") => make("button", { class: "round " + extra, "aria-label": label, title: label, onclick }, sign);
 
 function showHome() {
+  if (app.screen === "arrived") showRides(app.showRides);
   go("home");
   app.from = app.to = app.blocked = null;
   app.options = [];
@@ -266,12 +272,13 @@ function showRoute() {
     round("Close this route", SIGNS.close(), () => showHome()));
 }
 
-function fitRoute() {
-  const lines = app.options.flatMap((option) => option.route.line);
+const fitRoute = () => fitLine(app.options.flatMap((option) => option.route.line), 110);
+
+function fitLine(lines, above = 50) {
   if (!lines.length) return;
   const box = lines.reduce((sum, point) => sum.extend(point), new maplibregl.LngLatBounds(lines[0], lines[0]));
   const wide = innerWidth >= 800;
-  map.fitBounds(box, { padding: wide ? { top: 90, bottom: 50, left: 490, right: 70 } : { top: 100, left: 36, right: 60, bottom: $("dock").offsetHeight + 110 }, maxZoom: 17 });
+  map.fitBounds(box, { padding: wide ? { top: 90, bottom: 50, left: 490, right: 70 } : { top: 100, left: 36, right: 60, bottom: $("dock").offsetHeight + above }, maxZoom: 17 });
 }
 
 // Crossing a street for ten metres is not a step worth reading.
@@ -322,37 +329,91 @@ function savePreferences() {
 let clock = null;
 const time = (ms) => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
 
+const span = (seconds) => (seconds < 100 ? Math.round(seconds) + " seconds" : Math.round(seconds / 60) + " minutes");
+const DARK_AFTER = 30000;      // ms without a touch, when you said the phone is in a pocket or a bag
+let touched = 0, started = 0, warned = false, missedText = "";
+const sayMissed = () => { if (missedText) say(missedText, 12); missedText = ""; };
+
 async function roll() {
-  if (recorder) return;
-  say("Waiting for GPS. Keep this page open.");
-  const started = Date.now();
-  recorder = await startRecorder({ mode: app.mode, gear: gear()?.id ?? null, carried: app.carried }, (ride) => {
-    if (!app.rides.includes(ride)) app.rides.push(ride);
-    say("");                                     // there is GPS, so an older warning is over
-    // Saved at every point, so a crash or an empty battery loses nothing.
-    store.save("rides", ride).catch(problem);
-    drawRides();
-    const here = ride.points.at(-1);
-    rider.setLngLat([here.lng, here.lat]).addTo(map);
-    map.easeTo({ center: [here.lng, here.lat], zoom: Math.max(map.getZoom(), 16), offset: [0, -$("dock").offsetHeight / 2] });
-    $("ridden").textContent = distance(rideMetres(ride));
-    showGround(ride);
-  }, (text) => say(text, 8));
+  if (recorder || roll.busy) return;
+  roll.busy = true;
+  allowSound();
+  say("Waiting for GPS…");
+  started = touched = Date.now();
+  warned = false;
+  try {
+    recorder = await startRecorder({ mode: app.mode, gear: gear()?.id ?? null, carried: app.carried, stance: BOARDS.includes(gear().kind) ? app.stance : null }, {
+      point: ridden, motion: (block) => store.save("motion", block).catch(problem), problem: (text) => say(text, 8),
+      gone: () => play("lost"),
+      back: (seconds) => { missedText = seconds > 3 ? "The screen was off for " + span(seconds) + ". That part of your ride is missing." : ""; if (!inPocket()) sayMissed(); play("back"); },
+    });
+  } finally { roll.busy = false; }
+  navigator.storage?.persist?.().catch(() => {});      // ask the browser never to clean up your rides
   go("riding");
-  map.setLayoutProperty("rides", "visibility", "visible");
+  showRides(true);
   strip.show({ gear: gear() });
   $("strip").classList.add("spinning");
-  const carried = make("select", { "aria-label": "Where is your phone?", onchange: (event) => {
-    app.carried = event.target.value;
-    recorder.about({ carried: app.carried });
-    store.saveSetting("carried", app.carried).catch(problem);
-  } }, [["pocket", "Phone in my pocket"], ["bag", "Phone in a bag"], ["hand", "Phone in my hand"], ["mounted", "Phone fixed to my ride"]].map(([value, label]) =>
-    make("option", { value, selected: value === app.carried }, label)));
   fill($("dock-body"),
     make("div", { class: "numbers" }, make("b", { id: "clock" }, "0:00"), make("b", { id: "ridden" }, "0 m")),
     make("p", { id: "tells" }, "The street appears here as you feel it."),
-    make("button", { class: "main", onclick: () => arrive() }, "Stop"), carried);
-  clock = setInterval(() => { $("clock").textContent = time(Date.now() - started); }, 1000);
+    make("p", { id: "health", role: "status" }),
+    make("div", { class: "row go" }, make("button", { class: "main", onclick: () => arrive() }, "Stop"),
+      make("button", { onclick: pocketed }, SIGNS.pocket(), "In my pocket")),
+    make("button", { class: "link", id: "carried", onclick: openCarry }, "Phone: " + carryName(app.carried).toLowerCase()));
+  clock = setInterval(tick, 1000);
+  tick();
+  if (!isKnown(app.carried)) openCarry();
+}
+
+function ridden(ride) {
+  if (!app.rides.includes(ride)) app.rides.push(ride);
+  if (ride.points.length === 1) say("");         // there is GPS now
+  // Saved at every point, so a crash or an empty battery loses nothing.
+  store.save("rides", ride).catch(problem);
+  $("ridden").textContent = distance(rideMetres(ride));
+  if (!inPocket()) showWhere(ride);              // nobody is looking; save the battery
+}
+
+function showWhere(ride) {
+  drawRides();
+  const here = ride.points.at(-1);
+  if (!here) return;
+  rider.setLngLat([here.lng, here.lat]).addTo(map);
+  map.easeTo({ center: [here.lng, here.lat], zoom: Math.max(map.getZoom(), 16), offset: [0, -$("dock").offsetHeight / 2] });
+  showGround(ride);
+}
+
+// Every second: is everything still being recorded?
+function tick() {
+  const { quiet, awake } = recorder.health(), now = Date.now(), first = !recorder.ride.points.length;
+  const says = quiet > QUIET ? (first ? "Still looking for GPS. It works best under open sky." : "No GPS for " + span(quiet))
+    : !awake && now - started > 4000 ? "Your phone may switch its screen off, and then recording stops. Is battery saver on?" : "";
+  $("clock").textContent = time(now - started);
+  $("health").textContent = says;
+  $("health").classList.toggle("bad", Boolean(says));
+  pocketSays(time(now - started), says || (first ? "Waiting for GPS" : $("ridden").textContent));
+  // A tune when GPS stays away while nobody can see it. Once, until it is back.
+  if (quiet > 45 && inPocket() && !warned) { warned = true; play("lost"); }
+  if (quiet < QUIET) warned = false;
+  if (isDark(app.carried) && !inPocket() && !app.sheet && now - touched > DARK_AFTER) pocketed();
+}
+
+const pocketed = () => {
+  closeSheet();
+  toPocket(() => { touched = Date.now(); if (recorder) { showWhere(recorder.ride); sayMissed(); } });
+};
+
+function openCarry() {
+  const first = !isKnown(app.carried);
+  openSheet("carry", (sheet) => showCarry(sheet, { carried: app.carried, stance: app.stance, board: BOARDS.includes(gear().kind), close: closeSheet,
+    set(change) {
+      // The first answer is about the whole ride; a phone that moves later on is only about the rest.
+      const correction = "stance" in change || first;
+      Object.assign(app, change);
+      for (const [name, value] of Object.entries(change)) store.saveSetting(name, value).catch(problem);
+      recorder?.about(change, correction || undefined);
+      if (recorder) $("carried").textContent = "Phone: " + carryName(app.carried).toLowerCase();
+    } }));
 }
 
 // While riding: along your route when you follow one, otherwise the ground your phone just felt.
@@ -381,12 +442,17 @@ function showGround(ride) {
 
 function arrive() {
   clearInterval(clock);
+  outOfPocket();
+  if (app.sheet) closeSheet();
   const ride = recorder.stop();
   recorder = null;
   $("strip").classList.remove("spinning");
   say("");
-  map.setLayoutProperty("rides", "visibility", app.showRides ? "visible" : "none");
   if (ride.points.length < 2) {
+    showRides(app.showRides);
+    app.rides = app.rides.filter((one) => one !== ride);
+    Promise.all([store.remove("rides", ride.id), store.removeMotion(ride.id)]).catch(problem);
+    drawRides();
     say("Nothing recorded: no usable GPS.", 6);
     return showHome();
   }
@@ -395,15 +461,26 @@ function arrive() {
   learn();
   const fresh = count() - before;
   const metres = rideMetres(ride), time = (ride.points.at(-1).time - ride.points[0].time) / 1000;
+  const { missed, seconds } = pieces(ride);
+  store.save("rides", ride).catch(problem);
+  const way = (value, label) => make("button", { "aria-pressed": "false", onclick: (event) => {
+    ride.riding = ride.riding === value ? null : value;
+    for (const one of event.currentTarget.parentElement.children) one.setAttribute("aria-pressed", String(one === event.currentTarget && ride.riding === value));
+    store.save("rides", ride).catch(problem);
+  } }, label);
   showHome();
   changed();
   go("arrived");
+  drawRides();
   fill($("dock-body"), make("h1", {}, "Nice one."),
     make("p", { class: "lead" }, distance(metres) + " in " + minutes(time) + " on " + gear().name + "."),
+    seconds >= QUIET && make("p", { class: "warning" }, "Your phone recorded nothing for " + span(seconds) + (missed.length > 1 ? ", in " + missed.length + " pieces" : "") + ". On the map that is a dotted line."),
     make("p", {}, fresh ? "You felt " + fresh + " street" + (fresh === 1 ? "" : "s") + " for the first time. The app now knows how rough " + (fresh === 1 ? "it is." : "they are.")
       : "The ride is saved in your garage."),
+    BOARDS.includes(gear().kind) && make("div", { class: "row stood", role: "group", "aria-label": "How did you stand?" }, way("usual", "My usual stance"), way("switch", "Rode switch")),
     make("button", { class: "main", onclick: () => showHome() }, "Done"),
     make("button", { class: "link", onclick: () => openIdeas(ride) }, "How was it? Leave a note for the maker"));
+  fitLine(ride.points.map(at));
 }
 
 // ---------------------------------------------------------------- sheets
@@ -455,7 +532,13 @@ function openLens() {
       onclick: () => { chooseView(id); closeSheet(); } },
       make("span", { class: "bars" }, (steps.length ? steps : [["", "#ffffff"]]).map(([, colour]) => make("i", { style: "background:" + colour }))), label))),
     tick("skate", "Skate places", shown("skate")), tick("spots", "My notes and photos", shown("spots")),
-    tick("rides", "My rides", shown("rides"), (on) => { app.showRides = on; })));
+    tick("rides", "My rides", shown("rides"), (on) => { app.showRides = on; showRides(on); }),
+    make("label", { class: "check" }, make("input", { type: "checkbox", checked: app.satellite, onchange: (event) => {
+      app.satellite = event.target.checked;
+      showAerial(map, app.satellite);
+      store.saveSetting("satellite", app.satellite).catch(problem);
+    } }), "Satellite photo"),
+    make("p", { class: "quiet" }, "The photo comes from PDOK, the map service of the Dutch government. While it is on, they can see which part of the city you look at. It needs internet.")));
 }
 
 function chooseView(view) {
@@ -547,8 +630,8 @@ Object.assign(app, {
   showTheirs(rides) {
     closeSheet();
     const lines = rides.map((ride) => ride.points.map((point) => [point.lng, point.lat]));
-    show("rides", lines.map((line) => lineShape(line)));
-    map.setLayoutProperty("rides", "visibility", "visible");
+    show("rides", rideShapes(rides.map((ride) => ({ ...ride, points: ride.points.map((point) => ({ time: 0, ...point })) }))));
+    showRides(true);
     const box = lines.flat().reduce((sum, point) => sum.extend(point), new maplibregl.LngLatBounds(lines[0][0], lines[0][0]));
     map.fitBounds(box, { padding: { top: 60, left: 40, right: 60, bottom: innerWidth >= 800 ? 60 : $("dock").offsetHeight + 30 }, maxZoom: 16 });
   },
@@ -578,13 +661,13 @@ Object.assign(app, {
     if (!confirm("Delete this?")) return;
     await store.remove(kind, item.id);
     app[kind] = app[kind].filter((one) => one !== item);
-    if (kind === "rides") { learn(); drawRides(); }
+    if (kind === "rides") { await store.removeMotion(item.id); learn(); drawRides(); }
     changed();
   },
   showRide(ride) {
     closeSheet();
     app.showRides = true;
-    map.setLayoutProperty("rides", "visibility", "visible");
+    showRides(true);
     if (ride.points.length) map.flyTo({ center: [ride.points[0].lng, ride.points[0].lat], zoom: 16 });
   },
   preferencesChanged() { savePreferences(); changed(); },
@@ -616,7 +699,9 @@ function openStreet(street, point) {
   const again = () => openStreet(street, point);
   openSheet("street", (sheet) => showStreet(sheet, { network, roughness: app.roughness, felt: feel(gear()), street, point,
     choice: app.choices.get(street), corrected: app.corrections.get(street), spots: app.spots, skatePlaces,
+    rides: ridesOn(network, app.rides, street), satellite: app.satellite,
     actions: { ...cardActions(point, network.name(street) ?? "Place on the map", again),
+      ride: app.showRide, photo: (file) => photoOf(file, point, network.name(street) ?? "This street").then(again).catch(problem),
       mark: (choice) => markStreet(street, { choice }).then(again).catch(problem),
       correct: (paving) => markStreet(street, { paving }).then(again).catch(problem) } }));
   show("chosen", [lineShape(network.line(street))]);
@@ -665,6 +750,13 @@ async function shrinkPhoto(file) {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
 }
 
+async function photoOf(file, point, name) {
+  const spot = { id: crypto.randomUUID(), added: Date.now(), lng: point[0], lat: point[1], name, kind: "Photo", notes: "", photo: await shrinkPhoto(file) };
+  await store.save("spots", spot);
+  app.spots.push(spot);
+  drawSpots();
+}
+
 async function saveSpot(event) {
   event.preventDefault();
   const form = new FormData(event.target), file = form.get("photo");
@@ -682,11 +774,18 @@ async function saveSpot(event) {
 }
 
 const drawSpots = () => show("spots", app.spots.map((spot) => pointShape([spot.lng, spot.lat], { id: spot.id })));
-const drawRides = () => show("rides", app.rides.filter((ride) => ride.points.length > 1).map((ride) => lineShape(ride.points.map((p) => [p.lng, p.lat]))));
+const rideShapes = (rides) => rides.flatMap((ride) => {
+  const { ridden, missed } = pieces(ride);
+  return [...ridden.map((line) => lineShape(line)), ...missed.map((line) => lineShape(line, { missed: true }))];
+});
+const drawRides = () => show("rides", rideShapes(app.rides));
+const showRides = (on) => { for (const layer of ["rides", "rides-missed"]) map.setLayoutProperty(layer, "visibility", on ? "visible" : "none"); };
 
 // ---------------------------------------------------------------- the page
 
 function connectPage() {
+  connectPocket();
+  document.addEventListener("pointerdown", () => { touched = Date.now(); });
   $("spot-form").onsubmit = saveSpot;
   $("cancel-spot").onclick = () => $("spot-dialog").close();
   $("lens").append(SIGNS.layers());
@@ -720,7 +819,9 @@ async function start() {
   app.gears = gears ?? structuredClone(FIRST_GEAR);
   app.using = await store.readSetting("using", {});
   app.mode = mode ?? "skate";
-  app.carried = await store.readSetting("carried", "pocket");
+  app.carried = fromBefore(await store.readSetting("carried", "pocket"));
+  app.stance = await store.readSetting("stance", null);
+  app.satellite = await store.readSetting("satellite", false);
   for (const one of Object.keys(MODES)) app.prefs[one] = saved?.[one] ?? firstPreferences(one);
 
   app.info = pack.info;
@@ -750,7 +851,9 @@ async function start() {
   drawRides();
   show("skate", skatePlaces.map((place, k) => pointShape(place.point, { k })));
   say("");
+  if (app.satellite) showAerial(map, true);
   if (isNew) openWelcome();
+  loadLooks(AREA, network).catch((error) => console.warn("No street photos:", error.message));
   // For trying things out in the browser's console.
   window.skatemap = { app, map, network, planner, search, openStreet, setEnd, chooseView };
 }

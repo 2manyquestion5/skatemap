@@ -23,8 +23,9 @@ export function ridesToShare(rides, gears) {
   return rides.map((ride) => {
     const kept = ride.points.filter((point) => ends.every((end) => metresBetween(end, at(point)) > HIDDEN));
     const { id, name, colour, graphic, ...specs } = gears.find((one) => one.id === ride.gear) ?? {};
-    return { id: ride.id, mode: ride.mode, carried: ride.carried, gear: specs,
-      points: kept.map(({ lng, lat, time, accuracy, speed, shake }) => ({ lng, lat, time: time - kept[0].time, accuracy, speed, shake })) };
+    return { id: ride.id, mode: ride.mode, carried: ride.carried, stance: ride.stance ?? null, riding: ride.riding ?? null, gear: specs,
+      points: kept.map(({ lng, lat, time, accuracy, speed, altitude = null, altitudeAccuracy = null, shake }) =>
+        ({ lng, lat, time: time - kept[0].time, accuracy, speed, altitude, altitudeAccuracy, shake })) };
   }).filter((ride) => ride.points.length > 1);
 }
 

@@ -4,12 +4,13 @@
 // choices         streets you marked: prefer, avoid, never, or a corrected surface
 // routes          routes you saved
 // ideas           your notes for the maker of the app
+// motion          everything the motion sensor said during your rides, see recorder.js
 // settings        your preferences, your gear, and which one you use
 
-const STORES = ["rides", "spots", "choices", "routes", "settings", "ideas"];
+const STORES = ["rides", "spots", "choices", "routes", "settings", "ideas", "motion"];
 
 const opened = new Promise((resolve, reject) => {
-  const request = indexedDB.open("skatemap", 3);
+  const request = indexedDB.open("skatemap", 4);
   request.onupgradeneeded = () => {
     for (const name of STORES) {
       if (!request.result.objectStoreNames.contains(name)) {
@@ -40,6 +41,9 @@ export const all = (name) => run(name, "readonly", (store) => store.getAll());
 export const save = (name, item) => run(name, "readwrite", (store) => store.put(item));
 export const remove = (name, id) => run(name, "readwrite", (store) => store.delete(id));
 
+// The blocks of a ride are called <ride>-00000 and up; "." is the character after "-".
+export const removeMotion = (ride) => run("motion", "readwrite", (store) => store.delete(IDBKeyRange.bound(ride + "-", ride + ".")));
+
 export async function readSetting(id, otherwise) {
   const found = await run("settings", "readonly", (store) => store.get(id));
   return found ? found.value : otherwise;
@@ -58,6 +62,7 @@ export async function exportAll() {
   for (const name of STORES) content[name] = await all(name);
   content.spots = await Promise.all(content.spots.map(async (spot) =>
     ({ ...spot, photo: spot.photo && await asText(spot.photo) })));
+  content.motion = await Promise.all(content.motion.map(async (block) => ({ ...block, data: await asText(new Blob([block.data])) })));
   return new Blob([JSON.stringify(content)], { type: "application/json" });
 }
 
@@ -72,6 +77,10 @@ export async function importAll(file) {
       if (name === "spots" && item.photo) {
         if (!/^data:image\/(jpeg|png|webp);base64,/.test(item.photo)) throw new Error("a photo in this file is not a photo");
         item.photo = await (await fetch(item.photo)).blob();
+      }
+      if (name === "motion") {
+        if (!/^data:application\/octet-stream;base64,/.test(item.data)) throw new Error("the motion in this file is not motion");
+        item.data = new Int16Array(await (await fetch(item.data)).arrayBuffer());
       }
       await save(name, item);
       count++;

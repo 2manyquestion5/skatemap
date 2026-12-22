@@ -17,13 +17,27 @@ so recording on a phone works once the site is on GitHub Pages (or another https
 
 ## What stays private
 
-- The browser may only talk to the address the site itself is on; the page blocks everything else.
-  There is no map company, no search service and no statistics.
-- The city is downloaded once (Groningen: 13 MB). After that, searching, planning and looking at the
-  map happen on your device.
+- The browser may only talk to the address the site itself is on; the page blocks everything else, with one
+  exception below. There is no map company, no search service and no statistics.
+- The exception is "Satellite photo", off until you switch it on. Those pictures come from PDOK, the map
+  service of the Dutch government, which can then see which part of the city you look at.
+- The city is downloaded once (Groningen: 13 MB, and then the street photos). After that, searching, planning
+  and looking at the map happen on your device. All street photos come as one file, so nobody can see which
+  street you look at.
 - Rides, notes, photos, marks and settings are saved in your browser. If you clear the browser's
   data they are gone, so use "Save a copy" under You. That file shows where you have been.
 - Whoever hosts the site can see that somebody downloads it, as with every website.
+
+## Recording a ride
+
+A web page stops hearing the GPS and the motion sensor when the screen goes off. So the app keeps the screen on, and
+"In my pocket" makes it black and deaf to your leg; hold to open it. That also happens by itself after half a minute
+when you said the phone is in a pocket or a bag. If the screen does go off, the phone plays a falling tune, and the
+missing part becomes a dotted line instead of a guess. The app also asks which pocket, and which foot is in front:
+a phone on your push leg shakes with every push.
+
+Beside the route it keeps everything the motion sensor said (about 3 MB an hour), for learning to tell a push from a
+brick. That stays on your phone and in "Save a copy"; it is not in what you share with the maker.
 
 ## Notes for the maker
 
@@ -61,7 +75,9 @@ Each city is a folder in `packs/`, made by the harvester (`../harvester`). See i
 - `js/roughness.js`, `js/gear.js`: how rough streets are and how your wheels feel it
 - `js/network.js`, `js/pack.js`, `js/search.js`: the streets, the city download, finding addresses
 - `js/ideas.js`: notes for the maker, and sharing them
-- `js/recorder.js`, `js/store.js`: recording rides and saving on this device
+- `js/recorder.js`, `js/ride.js`, `js/store.js`: recording rides, the holes in them, and saving on this device
+- `js/pocket.js`, `js/carry.js`, `js/sound.js`: the phone in your pocket
+- `js/look.js`: pictures of a street: yours, from Panoramax, from above, or drawn
 - `sw.js`: starting without internet
 - `vendor/`: MapLibre, PMTiles and the fonts, with their licences
 - `before-garage/`: the app as it was before the redesign of 22 December 2026, to look back at. It can go.

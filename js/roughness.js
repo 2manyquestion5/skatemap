@@ -45,6 +45,8 @@ export function useOf(kind) {
 const WHOLE_SCALE = 1.6;       // from m/s2 to the scale of 0 to 10; a first guess, see gearFactors
 const USUAL_SPEED = 3;         // m/s
 const NEAR_STREET = 15;        // metres
+const LONGEST_STEP = 12;       // seconds; longer without a point and the screen was off or GPS was lost
+const FASTEST = 15;            // m/s; faster is GPS jumping back to where you are
 
 // The shake of every ride, per street: Map(street -> [{ gear, raw }]), one entry per ride.
 export function matchRides(network, rides, gears) {
@@ -57,7 +59,7 @@ export function matchRides(network, rides, gears) {
       if (b.shake === null || b.shake === undefined) continue;
       const metres = metresBetween([a.lng, a.lat], [b.lng, b.lat]);
       const seconds = (b.time - a.time) / 1000;
-      if (metres > 100 || seconds <= 0) continue;
+      if (metres > 100 || seconds <= 0 || seconds > LONGEST_STEP || metres / seconds > FASTEST) continue;
       const near = network.nearest([(a.lng + b.lng) / 2, (a.lat + b.lat) / 2], NEAR_STREET);
       if (!near) continue;
       const speed = Math.max(1, Math.min(12, metres / seconds));
