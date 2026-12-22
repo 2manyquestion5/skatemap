@@ -4,7 +4,7 @@ const KEPT = "app";
 const FILES = ["./", "style.css", "manifest.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js",
   "vendor/type/rubik.woff2", "vendor/type/shrikhand.woff2",
   "vendor/fonts/Liberation Sans Regular/0-255.pbf", "vendor/fonts/Liberation Sans Regular/256-511.pbf",
-  ...["app", "card", "drawings", "garage", "gear", "map", "network", "pack", "page", "preferences", "recorder", "roughness", "routes", "search", "store", "strip", "wishes"]
+  ...["app", "card", "drawings", "garage", "gear", "ideas", "map", "network", "pack", "page", "preferences", "recorder", "roughness", "routes", "search", "store", "strip", "wishes"]
     .map((name) => "js/" + name + ".js")];
 
 self.addEventListener("install", (event) => event.waitUntil(

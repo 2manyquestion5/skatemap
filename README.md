@@ -25,6 +25,14 @@ so recording on a phone works once the site is on GitHub Pages (or another https
   data they are gone, so use "Save a copy" under You. That file shows where you have been.
 - Whoever hosts the site can see that somebody downloads it, as with every website.
 
+## Notes for the maker
+
+After a ride, and in the garage, you can write what should be better. "Share" makes one file with your notes and,
+if you choose that, your rides, and opens the share menu of your phone. The app itself still sends nothing.
+Shared rides leave out everything within 200 m of where any of your rides started or ended, and names and clock
+times. The kind of phone goes along. To read such a file: Garage, Your data, "Open a file". It is only shown,
+not added to your own data.
+
 ## How a route is chosen
 
 Every street gets a factor from your wishes: 2 means "I would go twice as far to avoid this". The
@@ -52,6 +60,7 @@ Each city is a folder in `packs/`, made by the harvester (`../harvester`). See i
 - `js/routes.js`, `js/preferences.js`: routes and what you like
 - `js/roughness.js`, `js/gear.js`: how rough streets are and how your wheels feel it
 - `js/network.js`, `js/pack.js`, `js/search.js`: the streets, the city download, finding addresses
+- `js/ideas.js`: notes for the maker, and sharing them
 - `js/recorder.js`, `js/store.js`: recording rides and saving on this device
 - `sw.js`: starting without internet
 - `vendor/`: MapLibre, PMTiles and the fonts, with their licences

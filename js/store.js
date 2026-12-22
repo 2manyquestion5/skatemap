@@ -3,12 +3,13 @@
 // rides, spots    from the first version of skatemap; old ones keep working
 // choices         streets you marked: prefer, avoid, never, or a corrected surface
 // routes          routes you saved
+// ideas           your notes for the maker of the app
 // settings        your preferences, your gear, and which one you use
 
-const STORES = ["rides", "spots", "choices", "routes", "settings"];
+const STORES = ["rides", "spots", "choices", "routes", "settings", "ideas"];
 
 const opened = new Promise((resolve, reject) => {
-  const request = indexedDB.open("skatemap", 2);
+  const request = indexedDB.open("skatemap", 3);
   request.onupgradeneeded = () => {
     for (const name of STORES) {
       if (!request.result.objectStoreNames.contains(name)) {
@@ -16,7 +17,11 @@ const opened = new Promise((resolve, reject) => {
       }
     }
   };
-  request.onsuccess = () => resolve(request.result);
+  request.onsuccess = () => {
+    // A newer version of the app in another tab may need to change the storage.
+    request.result.onversionchange = () => request.result.close();
+    resolve(request.result);
+  };
   request.onerror = () => reject(request.error);
   request.onblocked = () => reject(new Error("skatemap is open in another tab. Close it and reload."));
 });

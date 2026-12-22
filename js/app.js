@@ -18,6 +18,7 @@ import { BUSY, Planner, distance, reasons, sameRoute } from "./routes.js";
 import { Search } from "./search.js";
 import { Strip } from "./strip.js";
 import { showPlace, showStreet } from "./card.js";
+import { showIdeas, showShared } from "./ideas.js";
 import { kindPicker, rideMetres, showGarage } from "./garage.js";
 
 const AREA = "groningen";
@@ -25,7 +26,7 @@ const AREA = "groningen";
 const app = {
   mode: "skate", from: null, to: null, screen: "home", sheet: null, view: "none", picking: null,
   options: [], chosen: 0, blocked: null,
-  rides: [], spots: [], marks: [], routes: [], gears: [], using: {}, prefs: {},
+  rides: [], spots: [], marks: [], routes: [], ideas: [], gears: [], using: {}, prefs: {},
   choices: new Map(), corrections: new Map(),
 };
 let map, network, planner, search, recorder, strip, rider, skatePlaces = [], streetsStale = true;
@@ -401,7 +402,8 @@ function arrive() {
     make("p", { class: "lead" }, distance(metres) + " in " + minutes(time) + " on " + gear().name + "."),
     make("p", {}, fresh ? "You felt " + fresh + " street" + (fresh === 1 ? "" : "s") + " for the first time. The app now knows how rough " + (fresh === 1 ? "it is." : "they are.")
       : "The ride is saved in your garage."),
-    make("button", { class: "main", onclick: () => showHome() }, "Done"));
+    make("button", { class: "main", onclick: () => showHome() }, "Done"),
+    make("button", { class: "link", onclick: () => openIdeas(ride) }, "How was it? Leave a note for the maker"));
 }
 
 // ---------------------------------------------------------------- sheets
@@ -425,6 +427,7 @@ function closeSheet() {
   show("chosen", []);
 }
 
+const openIdeas = (ride) => openSheet("ideas", (sheet) => showIdeas(sheet, app, ride), true);
 const openGarage = () => openSheet("garage", (sheet) => showGarage(sheet, app), true);
 
 function openWelcome() {
@@ -538,7 +541,17 @@ function openRoute(kept) {
 
 // What the garage may ask of the app.
 Object.assign(app, {
-  gear, pick, dress, closeSheet, openRoute,
+  gear, pick, dress, closeSheet, openRoute, openIdeas,
+  openShared: (content) => openSheet("shared", (sheet) => showShared(sheet, app, content), true),
+  // Somebody else's rides, until the page is opened again. They are not saved.
+  showTheirs(rides) {
+    closeSheet();
+    const lines = rides.map((ride) => ride.points.map((point) => [point.lng, point.lat]));
+    show("rides", lines.map((line) => lineShape(line)));
+    map.setLayoutProperty("rides", "visibility", "visible");
+    const box = lines.flat().reduce((sum, point) => sum.extend(point), new maplibregl.LngLatBounds(lines[0][0], lines[0][0]));
+    map.fitBounds(box, { padding: { top: 60, left: 40, right: 60, bottom: innerWidth >= 800 ? 60 : $("dock").offsetHeight + 30 }, maxZoom: 16 });
+  },
   async gearChanged() {
     await store.saveSetting("gears", app.gears);
     learn();
@@ -701,7 +714,7 @@ function connectPage() {
 async function start() {
   say("Getting Groningen ready…");
   const pack = await loadPack(AREA, (part) => say("Getting the map ready: " + Math.round(part * 100) + "%"));
-  [app.rides, app.spots, app.marks, app.routes] = await Promise.all(["rides", "spots", "choices", "routes"].map(store.all));
+  [app.rides, app.spots, app.marks, app.routes, app.ideas] = await Promise.all(["rides", "spots", "choices", "routes", "ideas"].map(store.all));
   const gears = await store.readSetting("gears", null), mode = await store.readSetting("mode", null), saved = await store.readSetting("preferences", null);
   const isNew = !gears && !mode && !saved && !app.rides.length;
   app.gears = gears ?? structuredClone(FIRST_GEAR);

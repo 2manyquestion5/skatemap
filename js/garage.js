@@ -3,6 +3,7 @@
 import * as store from "./store.js";
 import { GEAR_KINDS, feel } from "./gear.js";
 import { BOARDS, COLOURS, GRAPHICS, SIGNS, lookOf, sideView, wallView } from "./drawings.js";
+import { readShared } from "./ideas.js";
 import { metresBetween } from "./network.js";
 import { fill, make, say } from "./page.js";
 import { distance } from "./routes.js";
@@ -83,8 +84,10 @@ export function showGarage(element, app) {
   } }, make("span", {}, "+"), make("b", {}, "Add")));
   fill(bench, workbench(app, mine, () => rack.querySelector("[aria-pressed='true'] svg").replaceWith(wallView(mine, kilometres(app, mine)))));
 
-  const file = make("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: async (event) => {
+  const file = make("input", { type: "file", accept: ".json,.txt,application/json,text/plain", hidden: true, onchange: async (event) => {
     try {
+      const shared = await readShared(event.target.files[0]);
+      if (shared) return app.openShared(shared);
       const count = await store.importAll(event.target.files[0]);
       say(count + " things added. Reloading…");
       setTimeout(() => location.reload(), 900);
@@ -107,13 +110,14 @@ export function showGarage(element, app) {
       rides.length ? rides.map((ride) => make("div", { class: "item" },
         make("button", { class: "link", onclick: () => app.showRide(ride) }, date(ride.started) + ", " + distance(rideMetres(ride))),
         make("button", { class: "link", onclick: () => app.removeItem("rides", ride).then(again) }, "Delete"))) : make("p", { class: "quiet" }, "Every ride you record teaches the app how rough your streets are.")),
+    make("button", { class: "tell", onclick: () => app.openIdeas() }, SIGNS.bulb(), "Tell the maker what to improve"),
     part("data", "Your data",
       make("p", {}, "Your rides, routes, notes and gear are only on this device. The app sends nothing anywhere. If you clear this browser's data it is gone, so keep a copy."),
       make("div", { class: "row" }, make("button", { onclick: async () => {
         const link = make("a", { href: URL.createObjectURL(await store.exportAll()), download: "skatemap-my-data.json" });
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      } }, "Save a copy"), make("button", { onclick: () => file.click() }, "Open a copy"), file),
+      } }, "Save a copy"), make("button", { onclick: () => file.click() }, "Open a file"), file),
       make("p", { class: "quiet" }, "A copy shows exactly where you have been, also where you live. Think before you give it to somebody."),
       make("p", { class: "quiet" }, app.marks.length ? "You marked " + app.marks.length + " street" + (app.marks.length === 1 ? "" : "s") + ". Tap a street on the map to change one." : "Tap a street on the map to mark it as one you love or avoid."),
       make("p", { class: "quiet" }, "The map of " + app.info.name + " was made on " + date(app.info.made) + ": " + app.megabytes.toFixed(0) + " MB, kept on this device. It comes from:"),
