@@ -30,10 +30,10 @@ export function ridesToShare(rides, gears) {
 }
 
 // Some phones refuse to share .json, so it is a text file with JSON in it.
-async function share(content) {
-  const file = new File([JSON.stringify({ format: FORMAT, version: 1, phone: navigator.userAgent, ...content })], "skatemap-notes.txt", { type: "text/plain" });
+export async function share(content, name = "skatemap-notes.txt") {
+  const file = new File([JSON.stringify({ format: FORMAT, version: 1, phone: navigator.userAgent, ...content })], name, { type: "text/plain" });
   if (navigator.canShare?.({ files: [file] })) {
-    try { return await navigator.share({ files: [file], title: "skatemap notes" }); } catch (error) {
+    try { return await navigator.share({ files: [file], title: "skatemap" }); } catch (error) {
       if (error.name === "AbortError") return;   // you closed the share menu
     }
   }
@@ -110,13 +110,15 @@ export async function readShared(file) {
   const list = (value) => (Array.isArray(value) ? value : []);
   return { phone: String(content.phone ?? "Unknown phone"), ideas: list(content.ideas).filter((idea) => idea?.text),
     rides: list(content.rides).map((ride) => ({ ...ride, points: list(ride?.points).filter((point) => Number.isFinite(point?.lng) && Number.isFinite(point?.lat)) }))
-      .filter((ride) => ride.points.length > 1) };
+      .filter((ride) => ride.points.length > 1),
+    reports: list(content.reports).filter((one) => Array.isArray(one?.at) && one.at.length === 2 && one.at.every(Number.isFinite)) };
 }
 
-export function showShared(element, app, { phone, ideas, rides }) {
+export function showShared(element, app, { phone, ideas, rides, reports }) {
   fill(element,
     make("header", {}, make("h1", {}, "Shared with you"), make("button", { class: "round", "aria-label": "Close", onclick: () => app.closeSheet() }, SIGNS.close())),
-    ideas.length ? make("div", { class: "ideas" }, ideas.map((idea) => line(idea))) : make("p", {}, "No notes, only rides."),
+    ideas.length ? make("div", { class: "ideas" }, ideas.map((idea) => line(idea))) : !reports.length && make("p", {}, "No notes, only rides."),
+    reports.length > 0 && make("p", {}, reports.length + (reports.length === 1 ? " report" : " reports") + " about the street. Open this file in the workshop to check " + (reports.length === 1 ? "it." : "them.")),
     rides.length > 0 && make("button", { class: "main wide", onclick: () => app.showTheirs(rides) }, "Show " + (rides.length === 1 ? "the ride" : rides.length + " rides") + " on the map"),
     make("p", { class: "quiet" }, "This is only to look at: nothing was added to your own rides or garage."),
     make("p", { class: "quiet" }, "Phone: " + phone));

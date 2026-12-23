@@ -25,7 +25,8 @@ let recorder = null, busy = false, clock = null, started = 0, touched = 0, warne
 let carried = fromBefore(store.read("carried", "pocket")), stance = store.read("stance", null);
 export const isRolling = () => recorder !== null || busy;
 
-// how: { gear, way() gives the route or null, moved(ride) after every point, done(ride or null) }
+// how: { gear, way() gives the route or null, moved(ride) after every point, done(ride or null),
+// flag(ride, seconds without GPS) when you want to say something about this place }
 export async function start(about) {
   if (isRolling()) return;
   busy = true; how = about; missed = ""; warned = false; started = touched = Date.now();
@@ -44,6 +45,7 @@ export async function start(about) {
   fill($("roll"), make("div", { class: "scene" }, make("canvas", { id: "roll-side" }), mine),
     make("div", { class: "numbers" }, make("b", { id: "clock" }, "0:00"), make("b", { id: "ridden" }, "0 m")),
     make("p", { id: "tells" }, "The street appears here as you feel it."), make("p", { id: "health", role: "status" }),
+    make("button", { class: "flag", id: "flag", onclick: () => how.flag(recorder.ride, recorder.health().quiet) }, SIGNS.flag(), "Flag"),
     make("div", { class: "row grow" }, make("button", { class: "main", id: "stop", onclick: stop }, "Stop"), make("button", { onclick: pocketed }, "In my pocket")),
     make("button", { class: "back", id: "carried", onclick: askCarry }, "Phone: " + carryName(carried).toLowerCase()));
   $("roll").hidden = false;

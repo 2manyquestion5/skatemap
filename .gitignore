@@ -13,6 +13,7 @@
 !/js/
 !/packs/
 !/vendor/
+!/.github/
 .env*
 
 # Real rides never go online, also not from the folders above.

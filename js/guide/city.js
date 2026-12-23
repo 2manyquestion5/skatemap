@@ -110,7 +110,7 @@ const protocol = new pmtiles.Protocol(), sources = {};
 maplibregl.addProtocol("pmtiles", protocol.tile);
 for (const f of pack.baseMap) { protocol.add(new pmtiles.PMTiles(new pmtiles.FileSource(f))); sources[f.name.split(".")[0]] = { type: "vector", url: "pmtiles://" + f.name }; }
 // The large files come after the start: the map asks for a piece, and waits until the file is here.
-const waits = (name) => { protocol.add(new pmtiles.PMTiles({ getKey: () => name, getBytes: async (from, size) => ({ data: await (await pack.later(name)).slice(from, from + size).arrayBuffer() }) })); return { type: "vector", url: "pmtiles://" + name }; };
+export const waits = (name) => { protocol.add(new pmtiles.PMTiles({ getKey: () => name, getBytes: async (from, size) => ({ data: await (await pack.later(name)).slice(from, from + size).arrayBuffer() }) })); return { type: "vector", url: "pmtiles://" + name }; };
 sources.names = { type: "geojson", tolerance: 1, attribution: pack.info.sources.map((s) => "© " + s.owner).join(", "), data: { type: "FeatureCollection",
   features: Array.from({ length: network.count }, (_, i) => i).filter((i) => network.name(i)).map((i) => ({ type: "Feature", properties: { name: network.name(i) }, geometry: { type: "LineString", coordinates: network.line(i) } })) } };
 const base = (id, type, paint) => (sources[id] ? [{ id, type, source: id, "source-layer": "shapes", paint }] : []);
@@ -184,7 +184,7 @@ map.addLayer({ id: "spots", type: "circle", source: "spots", paint: { "circle-co
   "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, ["+", 2, ["*", 3, ["get", "p"]]], 17, ["+", 4, ["*", 6, ["get", "p"]]]], "circle-stroke-color": "#1c1f27", "circle-stroke-width": 2 } });
 map.addLayer({ id: "hits", type: "circle", source: "hits", paint: { "circle-color": ["get", "colour"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3.5, 17, 9], "circle-stroke-color": "#1c1f27", "circle-stroke-width": 2 } });
 // Signs: a coloured round with a small drawing, for toilets, water, tables and so on.
-export const SIGNS = { toilet: ["#a9cdff", "WC"], water: ["#5fd0ff", "M12 4C8 10 6 12 6 15a6 6 0 0 0 12 0c0-3-2-5-6-11z"], table: ["#e8c07a", "M4 8h16M7 8l-2 10M17 8l2 10M3 13h18"], seat: ["#ffc52e", "M4 13h16M6 13v5M18 13v5M5 8h14"], hangplace: ["#7fe08a", "M3 12l9-7l9 7M6 11v8h12v-8"], hangout: ["#7fe08a", "M3 12l9-7l9 7M6 11v8h12v-8"], game: ["#ff9ed2", "M9 4a5.5 5.5 0 1 0 .01 0M13 13l6 6M19 5h.01"], book: ["#cda6ff", "M12 6v13M12 6C9 4 6 4 4 5v13c2-1 5-1 8 1c3-2 6-2 8-1V5c-2-1-5-1-8 1"], inside: ["#cda6ff", "M4 19V9l8-5l8 5v10zM10 19v-6h4v6"], repair: ["#ffb08a", "M5 19l8-8M12 5a4.5 4.5 0 1 0 7 6l-3 0l-2-2v-3z"] };
+export const SIGNS = { toilet: ["#a9cdff", "WC"], water: ["#5fd0ff", "M12 4C8 10 6 12 6 15a6 6 0 0 0 12 0c0-3-2-5-6-11z"], table: ["#e8c07a", "M4 8h16M7 8l-2 10M17 8l2 10M3 13h18"], seat: ["#ffc52e", "M4 13h16M6 13v5M18 13v5M5 8h14"], hangplace: ["#7fe08a", "M3 12l9-7l9 7M6 11v8h12v-8"], hangout: ["#7fe08a", "M3 12l9-7l9 7M6 11v8h12v-8"], game: ["#ff9ed2", "M9 4a5.5 5.5 0 1 0 .01 0M13 13l6 6M19 5h.01"], book: ["#cda6ff", "M12 6v13M12 6C9 4 6 4 4 5v13c2-1 5-1 8 1c3-2 6-2 8-1V5c-2-1-5-1-8 1"], inside: ["#cda6ff", "M4 19V9l8-5l8 5v10zM10 19v-6h4v6"], flag: ["#ff5a3c", "M7 20V4h11l-3 4l3 4H7"], works: ["#ffb02e", "M12 4l8 15H4zM12 10v4M12 16.6h.01"], event: ["#cda6ff", "M5 7h14v12H5zM5 11h14M9 4v4M15 4v4"], bin: ["#a9bdb1", "M6 8h12l-1.5 12h-9zM4.5 8h15M10 5h4"], repair: ["#ffb08a", "M5 19l8-8M12 5a4.5 4.5 0 1 0 7 6l-3 0l-2-2v-3z"] };
 for (const [id, [colour, d]] of Object.entries(SIGNS)) {
   const canvas = document.createElement("canvas"), pen = canvas.getContext("2d"); canvas.width = canvas.height = 56; pen.scale(2, 2); pen.beginPath(); pen.arc(14, 14, 12.5, 0, 7); pen.fillStyle = colour; pen.fill(); pen.lineWidth = 2; pen.strokeStyle = pen.fillStyle = "#1c1f27"; pen.stroke();
   if (d === "WC") { pen.font = "700 11px Rubik, sans-serif"; pen.textAlign = "center"; pen.fillText(d, 14, 18); } else { pen.translate(5, 5); pen.scale(0.75, 0.75); pen.lineWidth = 2.6; pen.lineCap = pen.lineJoin = "round"; pen.stroke(new Path2D(d)); }
@@ -196,9 +196,15 @@ map.addLayer({ id: "signs", type: "symbol", source: "signs", minzoom: 14, filter
 map.addLayer({ id: "sign-hits", type: "symbol", source: "signs", filter: ["has", "hit"], layout: { ...signLook(0.6), "symbol-sort-key": ["get", "hit"] } });
 map.addLayer({ id: "hit-names", type: "symbol", source: "hits", minzoom: 14.8, layout: { "text-field": ["get", "name"], "text-font": ["Liberation Sans Regular"], "text-size": 13, "text-offset": [0, 1], "text-anchor": "top", "text-max-width": 8 }, paint: { "text-color": "#fff8e8", "text-halo-color": "#1c1f27", "text-halo-width": 2 } });
 
+// Roadworks and events, and on top of everything what you reported yourself.
+for (const id of ["works", "reports"]) map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+map.addLayer({ id: "works-closed", type: "line", source: "works", filter: ["==", ["geometry-type"], "LineString"], minzoom: 13.5, layout: { "line-join": "round" }, paint: { "line-color": "#ffb02e", "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 2, 18, 7], "line-dasharray": [1.4, 1], "line-opacity": ["get", "on"] } }, "names");
+map.addLayer({ id: "works", type: "symbol", source: "works", filter: ["==", ["geometry-type"], "Point"], minzoom: 13.5, layout: signLook(0.4), paint: { "icon-opacity": ["get", "on"] } });
+map.addLayer({ id: "reports", type: "symbol", source: "reports", layout: { "icon-image": "sign-flag", "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 17, 1.1], "icon-allow-overlap": true } });
+
 // ---------------------------------------------------------------- what you can switch on and off, the same everywhere
 
-export const shows = { needs: true, paving: true, slopes: false, tall: false, town: true, spots: true, rides: true, habitats: false, rain: false };
+export const shows = { needs: true, paving: true, slopes: false, tall: false, town: true, spots: true, rides: true, habitats: false, rain: false, works: true, reports: true, trees: innerWidth > 820, lights: false, small: false };
 const seen = (ids, on) => ids.forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
 map.setLight({ anchor: "map", position: [1.4, 215, 40], color: "#ffffff", intensity: 0.3 });
 export function show(what, on) {
@@ -207,6 +213,8 @@ export function show(what, on) {
   if (what === "slopes") seen(["steep", "drops"], on);
   if (what === "town") seen(["shops", "places"], on);
   if (what === "needs") seen(["signs"], on);
+  if (what === "works") seen(["works", "works-closed"], on);
+  if (what === "reports") seen(["reports"], on);
   if (what === "spots") seen(["spots"], on);
   if (what === "habitats") { seen(["habitats"], on); for (const [key, v] of [["circle-opacity", on ? 0.45 : 1], ["circle-stroke-opacity", on ? 0.3 : 1]]) map.setPaintProperty("spots", key, ["case", ["==", ["get", "on"], 1], v, 0.13]); }
   if (what === "rain") seen(["cover-roofs", "cover-lines"], on);

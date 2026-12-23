@@ -6,7 +6,7 @@ const FILES = ["./", "guide.css", "old.html", "style.css", "manifest.json", "ven
   "vendor/fonts/Liberation Sans Regular/0-255.pbf", "vendor/fonts/Liberation Sans Regular/256-511.pbf",
   ...["app", "card", "carry", "drawings", "garage", "gear", "ideas", "look", "map", "network", "pack", "page", "pocket", "preferences", "recorder", "ride", "roughness", "routes", "search", "sound", "store", "strip", "wishes"]
     .map((name) => "js/" + name + ".js"),
-  ...["boards", "city", "data", "drawer", "facts", "finder", "hang", "main", "paving", "roll", "sheet", "side", "spots", "streets", "town", "way", "you"]
+  ...["boards", "city", "data", "drawer", "facts", "finder", "hang", "live", "main", "outside", "paving", "reports", "roll", "sheet", "side", "spots", "streets", "town", "way", "you"]
     .map((name) => "js/guide/" + name + ".js")];
 
 self.addEventListener("install", (event) => event.waitUntil(

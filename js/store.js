@@ -6,14 +6,15 @@
 // ideas           your notes for the maker of the app
 // motion          everything the motion sensor said during your rides, see recorder.js
 // photos          photos you added to a place; ref says which place
+// reports         what you noticed on the street, see guide/reports.js
 // settings        everything small: your gear, preferences, answers, own spots and profiles
 
 import { GEAR_KINDS } from "./gear.js";
 
-const STORES = ["rides", "spots", "choices", "routes", "settings", "ideas", "motion", "photos"];
+const STORES = ["rides", "spots", "choices", "routes", "settings", "ideas", "motion", "photos", "reports"];
 
 const opened = new Promise((resolve, reject) => {
-  const request = indexedDB.open("skatemap", 5);
+  const request = indexedDB.open("skatemap", 6);
   request.onupgradeneeded = () => {
     for (const name of STORES) {
       if (!request.result.objectStoreNames.contains(name)) {
@@ -157,7 +158,7 @@ async function takeOldSpots() {
 
 // ---------------------------------------------------------------- a copy in a file
 
-const asText = (blob) => new Promise((resolve, reject) => {
+export const asText = (blob) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result);
   reader.onerror = () => reject(reader.error);
@@ -193,6 +194,7 @@ export async function importAll(file) {
       if (typeof item?.id !== "string") throw new Error("something in this file has no id");
       if (name === "settings" && HERE_ONLY.includes(item.id)) continue;
       if (name === "rides" && !Array.isArray(item.points)) throw new Error("a ride in this file is not a ride");
+      if (name === "reports" && !(Array.isArray(item.at) && item.at.length === 2 && item.at.every(Number.isFinite))) throw new Error("a report in this file has no place");
       if (name === "spots" && item.photo) item.photo = await photo(item.photo);
       if (name === "photos") item.blob = await photo(item.blob);
       if (name === "motion") {

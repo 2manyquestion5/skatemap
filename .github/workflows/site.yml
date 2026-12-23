@@ -1,0 +1,37 @@
+# Puts the site online, with fresh rain, wind and roadworks beside it. Needs Settings, Pages, Source: GitHub Actions.
+name: Site
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7,22,37,52 * * * *"     # GitHub often starts these some minutes late
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.online.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet h5py && python .github/live.py
+        continue-on-error: true        # without rain the site still has to go online
+        env:
+          KNMI_KEY: ${{ secrets.KNMI_KEY }}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: online
+        uses: actions/deploy-pages@v5

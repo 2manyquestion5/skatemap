@@ -62,6 +62,23 @@ unknown. The app always says which one it is.
 What it does not know yet: slopes outside the part of the city where heights were measured, how busy a road really is (that comes from
 the kind of road and its speed limit), and roadworks.
 
+## What the app and the workshop give each other
+
+**From the app: a shared file** (`skatemap-notes.txt` or `skatemap-reports.txt`, JSON inside): `format: "skatemap-shared"`, `version: 1`, and
+`ideas`, `rides` and `reports`, each of which can be missing. A report has `id`, `date`, `at` (longitude, latitude), `place` and `street` in words,
+`accuracy` in metres, `late` (seconds since the last GPS position), and what was filled in, or null: `what` (loose, hole, glass, blocked,
+crossing, great, map, other), `bad` (1 to 3), `ground` (a word from `harvester/words.py`), `colour` (red, yellow, brown, grey, dark),
+`laid` (herringbone, rows, mixed), `note`, and `photos` as data addresses. What is wrong with a street (`what`) is kept apart from what it is made of (`ground`).
+
+**To the app: the city pack.** In `strips.pmtiles` a strip can have, beside `paving`: `colour` (its real colour, "#rrggbb"), `laid`
+(herringbone or rows) and `by` (map, person or model). Where they are missing the app draws the usual colour and pattern.
+`outside.pmtiles` has points with `k` (tree, light, bin, drain), and for trees `h` (metres) and `f` (0 round, 1 needles, 2 narrow).
+
+## Rain, wind and roadworks
+
+`.github/workflows/site.yml` puts the site online and fetches these every quarter of an hour (`.github/live.py`), so that a phone only talks to
+this site. It needs Settings, Pages, Source: GitHub Actions. Without it the app works the same, but says nothing about the weather.
+
 ## City data
 
 Each city is a folder in `packs/`, made by the harvester (`../harvester`). See its README.
@@ -75,6 +92,9 @@ The app (`index.html`, `guide.css`) is in `js/guide/`:
 - `spots.js`, `hang.js`, `facts.js`, `town.js`, `finder.js`: spots and places, what is known about them, and hills
 - `way.js`, `side.js`, `streets.js`, `paving.js`: your way, seen from the side, and the streets and paving on the map
 - `drawer.js`: on a phone, the panel that goes up and down, and room for the keyboard
+- `reports.js`: what you notice on the street, and sharing it
+- `live.js`: rain, wind, roadworks and events
+- `outside.js`: trees, street lights, bins and drains
 - `roll.js`: the screen while you ride
 - `you.js`, `boards.js`, `data.js`, `sheet.js`: your garage and profiles, your data, and a sheet over the screen
 

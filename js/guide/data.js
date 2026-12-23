@@ -4,6 +4,7 @@ import { gears, info, megabytes, offline, rides, learn } from "./city.js";
 import { closeSheet, openSheet } from "./sheet.js";
 import { readShared, showIdeas, showShared } from "../ideas.js";
 import { make, say } from "../page.js";
+import { credit } from "./live.js";
 import { rideMetres } from "../ride.js";
 import { distance } from "../routes.js";
 import * as store from "../store.js";
@@ -39,7 +40,7 @@ export function dataPanel({ again, theirs, show, mode }) {
     rides.splice(rides.indexOf(ride), 1); learn(); again();
   };
   return [make("h1", {}, "Your data"),
-    make("p", {}, "Your rides, answers, gear, spots and photos are only in this browser. If you clear it, they are gone, so keep a copy."),
+    make("p", {}, "Your rides, reports, answers, gear, spots and photos are only in this browser. If you clear it, they are gone, so keep a copy."),
     make("div", { class: "row grow" }, make("button", { class: "main", onclick: () => saveCopy().then(again).catch(failed) }, "Save a copy"), make("button", { onclick: () => file.click() }, "Open a copy"), file),
     make("small", {}, (copied ? "Last copy: " + date(copied) + ". " : "No copy saved yet. ") + "A copy shows exactly where you have been, also where you live. Opening one adds to what is here."),
     make("h2", {}, "Your rides"),
@@ -49,5 +50,6 @@ export function dataPanel({ again, theirs, show, mode }) {
     make("h2", {}, "The map"),
     make("small", {}, info.name + ", made on " + date(info.made) + ", " + megabytes.toFixed(0) + " MB. " + (offline.ready ? "All of it is on this device, so it works without internet." : "Still downloading; after that it works without internet.")),
     make("small", {}, "From ", info.sources.map((one, k) => [k ? ", " : "", make("a", { href: one.page, target: "_blank", rel: "noopener noreferrer" }, one.owner), " (" + one.licence + ")"])),
+    make("small", {}, credit + " The site fetches those for everybody, so nobody hears where you are."),
     make("small", {}, make("a", { href: "old.html" }, "The first app is still here"), ".")];
 }

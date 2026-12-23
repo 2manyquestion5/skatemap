@@ -151,6 +151,7 @@ const sign = (...parts) => svg("svg", { class: "sign", viewBox: "0 0 24 24", "ar
   "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" }, parts.map((d) => svg("path", { d })));
 export const SIGNS = {
   ramp: () => sign("M3 5V19H21C11 19 5 13 5 5Z"),
+  flag: () => sign("M6 21V4H19L15.5 8.5L19 13H6"),
   pin: () => sign("M12 21S5 14.5 5 9.5a7 7 0 0 1 14 0C19 14.5 12 21 12 21Z", "M12 9.5h.01"),
   close: () => sign("M6 6L18 18M18 6L6 18"),
   left: () => sign("M15 5L8 12L15 19"),

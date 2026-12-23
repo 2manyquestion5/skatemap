@@ -11,13 +11,16 @@ import { COLOURS, lookOf, ART, METALS, RUBBER, STICKERS, RISERS, isBoard, spec, 
 import { drawSide, rider, stand } from "./side.js";
 import * as roll from "./roll.js";
 import * as drawer from "./drawer.js";
+import * as live from "./live.js";
+import * as reports from "./reports.js";
+import { showOutside, here as hasOutside } from "./outside.js";
 import { dataPanel, openNotes } from "./data.js";
 import { closeSheet, isOpen } from "./sheet.js";
 import * as store from "../store.js";
 import { say } from "../page.js";
 import { pieces, rideMetres, QUIET } from "../ride.js";
 import { sideView } from "../drawings.js";
-import { GROUND, groundOf, pattern } from "./paving.js";
+import { GROUND, groundOf, pattern, whoSays } from "./paving.js";
 import { hoursOf, kindOf, dishes, openNow, TASTES } from "./town.js";
 import { distance, reasons, sameRoute } from "../routes.js";
 
@@ -43,8 +46,10 @@ const lookAt = (points, zoom = 17.2, turn = 0, tilt = 0) => { const b = new mapl
 const far = (at) => metresBetween(you.point, at);
 
 const mePin = marker("You", "pin", { draggable: true }).setLngLat(you.point).addTo(map);
-function setYou(at) { you = planner.snap(at, me.mode()) ?? you; mePin.setLngLat(you.point); store.keep("place", you.point); if (goal) findWay(); draw(); }
+function setYou(at) { you = planner.snap(at, me.mode()) ?? you; mePin.setLngLat(you.point); store.keep("place", you.point); feelRain(); if (goal) findWay(); draw(); }
 mePin.on("dragend", () => setYou(mePin.getLngLat().toArray()));
+// When it rains where you are, dry places come first by themselves.
+let wetNow = false; const feelRain = () => { const was = wetNow; wetNow = live.isWet(you.point); return was !== wetNow; }, rainy = () => shows.rain || wetNow;
 // Only when you ask for it, and nobody else hears it.
 function findMe() {
   say("Looking for you…");
@@ -79,11 +84,11 @@ const badge = (spot) => h("span", { class: "mark" + (spot.kind === "own" || spot
 const spotItem = (spot, from) => h("button", { class: "item", onclick: () => open({ spot }) }, picture(spot), h("span", {}, h("strong", {}, spot.name), about(spot), h("br"), badge(spot), " ", h("small", {}, distance(Array.isArray(from) ? metresBetween(from, spot.at) : far(spot.at)))));
 const shot = (ref) => { const [one] = lore.photos(ref); return one ? h("img", { class: "pic", src: one.url, alt: "Your photo" }) : null; }, bare = (ref) => (lore.photos(ref).length ? null : "grid-template-columns:1fr;grid-template-rows:auto");
 const placeItem = (place, from) => h("button", { class: "item", style: bare(place.o), onclick: () => open({ places: [place] }) }, shot(place.o), h("span", {}, h("strong", {}, place.name ?? kindOf(place)), (dishes(place) || kindOf(place)) + ". " + hoursOf(place), h("br"), h("small", {}, distance(from ? metresBetween(from, place.at) : far(place.at)))));
-const worth = (spot) => (spot.p ** 1.5) * Math.exp(-far(spot.at) / 1300) * (spot.kind === "own" ? 3 : 1) * (me.likes(spot.kind) ? 1 : 0.2) * (shows.rain ? (isDry(spot) ? 4 : 0.15) : 1);
+const worth = (spot) => (spot.p ** 1.5) * Math.exp(-far(spot.at) / 1300) * (spot.kind === "own" ? 3 : 1) * (me.likes(spot.kind) ? 1 : 0.2) * (rainy() ? (isDry(spot) ? 4 : 0.15) : 1);
 const dry = new Map(), isDry = (spot) => { if (spot.kind === "cover") return true; if (!dry.has(spot.id)) dry.set(spot.id, known.all().some((one) => one.kind === "cover" && metresBetween(one.at, spot.at) < 25)); return dry.get(spot.id); };
 const spotsNow = () => known.all().filter((one) => S.kind === "all" ? (one.p > 0.3 || one.kind === "own") && !known.isNeed(one) : S.kind === "good" ? known.said.get(one.id)?.value === "good" || one.kind === "own" : one.kind === S.kind).sort((a, b) => worth(b) - worth(a));
 // The three things you can do with anything on the map, always in this order.
-const actions = (at, name, extra) => h("div", { class: "row grow" }, h("button", { class: "main", onclick: () => go(at, name) }, "Go here"), extra, h("button", { onclick: (event) => copy(event.target, extra?.link ?? at[1].toFixed(6) + ", " + at[0].toFixed(6)) }, extra?.link ? "Copy link" : "Copy place"));
+const actions = (at, name, extra) => h("div", { class: "row grow" }, h("button", { class: "main", onclick: () => go(at, name) }, "Go here"), extra, h("button", { onclick: () => report(at, name) }, "Report"), h("button", { onclick: (event) => copy(event.target, extra?.link ?? at[1].toFixed(6) + ", " + at[0].toFixed(6)) }, extra?.link ? "Copy link" : "Copy place"));
 async function copy(button, what) { const was = button.textContent; try { await navigator.clipboard.writeText(what); button.textContent = "Copied"; } catch { button.textContent = "Can’t copy here"; } setTimeout(() => { button.textContent = was; }, 1600); }
 const greenName = (one) => one.n ?? (one.k === "pitch" ? (one.sport === "fitness" ? "Outdoor gym" : (one.sport ? one.sport.split(";")[0].replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase()) + " court" : "Sports court")) : one.k === "park" ? "Small park" : "Playground");
 const greenItem = (one) => h("button", { class: "item", style: bare(one.o), onclick: () => open({ green: one, at: one.at }) }, shot(one.o), h("span", {}, h("strong", {}, greenName(one)), one.k === "park" ? "Park, " + (one.m > 9999 ? (one.m / 10000).toFixed(1) + " hectares" : one.m + " m²") : known.nameNear(one.at), h("br"), h("small", {}, distance(far(one.at)))));
@@ -116,6 +121,32 @@ const around = (at, not) => {
 };
 const answers = (spot, done) => h("div", { class: "answers" }, known.ANSWERS.map(([id, label]) => h("button", { class: id === "good" ? "main" : "", "aria-pressed": id !== "good" && known.said.get(spot.id)?.value === id ? "true" : null, onclick: () => { known.say(spot, id); dots(); done(); } }, label)));
 
+// ---------------------------------------------------------------- reports, and what goes on in the city
+
+const report = (at, place) => { const one = reports.create({ at, place }); open({ report: one, at }); };
+// For when you walk or stand somewhere without recording a ride.
+function flagHere() {
+  say("Looking for you…");
+  navigator.geolocation.getCurrentPosition(({ coords }) => { say(""); const at = [coords.longitude, coords.latitude], one = reports.create({ at, place: known.nameNear(at), accuracy: Math.round(coords.accuracy) }); open({ report: one, at }); },
+    () => say("Your phone did not say where you are. Tap the place on the map, and then Report.", 8), { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+}
+const reportItem = (one) => { const at = one.at; return h("button", { class: "item thing", onclick: () => open({ report: one, at }) }, h("i", { class: "sign", style: "background:" + SIGNS.flag[0], html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SIGNS.flag[1] + '"/></svg>' }), h("span", {}, h("strong", {}, reports.name(one)), one.place, h("br"), h("small", {}, reports.when(one)))); };
+function reportPanel() {
+  const all = [...reports.list].reverse(), bare = all.filter(reports.isBare), told = all.filter((one) => !reports.isBare(one));
+  let packed = null; const share = h("button", { class: "main", disabled: "", onclick: () => reports.send(packed).catch((error) => say("Sharing did not work: " + error.message, 8)) }, "Share them");
+  if (all.length) reports.pack().then((made) => { packed = made; share.disabled = false; }).catch(store.trouble.tell);
+  return [h("h1", {}, "Your reports"), all.length ? null : text("See loose bricks, glass or a great spot? Flag it. One tap is enough, and you can say more if you have time."), h("div", { class: "row grow" }, h("button", { class: all.length ? "" : "main", onclick: flagHere }, "Flag where I am"), all.length ? share : null),
+    bare.length ? [h("h2", {}, "Only a flag so far"), h("div", { class: "list" }, bare.map(reportItem))] : null, told.length ? [h("h2", {}, "Told"), h("div", { class: "list" }, told.map(reportItem))] : null,
+    all.length ? h("small", {}, "Sharing makes one file with the exact places, your notes and your photos. You choose who gets it. Is one of them at your own door? Remove it first.") : null];
+}
+const sky = () => { const says = [live.rainSays(you.point), live.windSays()].filter(Boolean); return says.length ? h("p", { class: "sky" }, says.join(". ") + "." + (wetNow ? " Dry places come first." : ""), " ", h("small", {}, live.age())) : null; };
+function paintWorks() {
+  const shown = live.works(); S.works = shown;
+  drawn("works", shown.flatMap((one, n) => { const on = live.isOn(one) ? 1 : 0.45; return [point(one.at, { n, on, sign: one.k }), ...(one.closed ?? []).map((line) => lineOf(line, { on }))]; }));
+}
+const dryWay = () => { const says = live.whenToLeave(route.points, route.line.seconds); return says ? h("p", { class: "sky" }, says) : null; };
+const onTheWay = () => { const label = (one) => live.title(one) + known.nameNear(one.at), met = live.onTheWay(route.line.line).filter((one, n, all) => all.findIndex((other) => label(other) === label(one)) === n); return met.length ? h("div", { class: "known" }, met.slice(0, 3).map((one) => h("button", { onclick: () => open({ notice: one, at: one.at }) }, h("span", {}, live.title(one) + " on your way"), h("strong", {}, known.nameNear(one.at).replace(/^Near /, ""))))) : null; };
+
 // ---------------------------------------------------------------- one thing, opened
 
 const DETAIL = {
@@ -139,7 +170,7 @@ const DETAIL = {
     const s = slopes[i], photo = photoAt(at), state = ["Nobody knows the paving.", "Guessed from similar streets.", "Said by a mapper.", "Felt by you."][after.state[i]], choice = choices.get(i), fixed = corrections.get(i);
     const mark = (change) => markStreet(i, change).then(() => { if (goal) findWay(); draw(); }).catch((error) => say("Could not save this: " + error.message, 8));
     return [h("h1", {}, network.name(i) ?? "A path without a name"), h("div", { class: "facts" }, h("div", {}, h("strong", {}, after.value[i].toFixed(1)), "roughness, 0 to 10"), s ? h("div", {}, h("strong", {}, Math.abs(s.g).toFixed(0) + "%"), "steepest") : null),
-      text(esc(state + " Paving: " + paves(after.paving(i)) + (fixed ? ", as you said." : "."))), actions(at, network.name(i) ?? "there", h("button", { onclick: () => startAdding(at) }, "Add a spot")),
+      text(esc(state + " Paving: " + paves(after.paving(i)) + (fixed ? ", as you said. " : ". ") + whoSays(map, at))), actions(at, network.name(i) ?? "there", h("button", { onclick: () => startAdding(at) }, "Add a spot")),
       h("h2", {}, "On your way?"), chips([["prefer", "Love it"], ["avoid", "Rather not"], ["never", "Never"]], choice, (id) => mark({ choice: id === choice ? null : id })),
       h("details", {}, h("summary", {}, "Is the paving wrong?"), chips(["asphalt", "concrete_slabs", "tiles", "bricks", "cobbles", "gravel", "dirt", "grass"].map((id) => [id, paves(id)]), fixed, (id) => mark({ paving: id === fixed ? null : id }))), photo ? [h("div", { class: "big" }, photo.element), h("small", {}, photo.says)] : null, ...around(at)];
   },
@@ -148,9 +179,18 @@ const DETAIL = {
     const has = one.has ?? hang.needs(at), near = [["toilet", has.toilet], ["water", has.water], ["hangplace", has.dry, "Dry place"], [null, has.food]].filter(([k, what]) => what && what.far < 1500 && what.one !== one && k !== one.k);
     return [h("h1", {}, thingName(one)), text(esc(thingAbout(one)) + ".<br>" + esc(known.nameNear(at)) + "."), one.k === "hangout" && lore.photos(one.o)[0] ? h("div", { class: "big" }, shot(one.o)) : null, actions(at, thingName(one)), h("h2", {}, "What is around"), h("div", { class: "known" }, has.seats ? h("div", {}, h("span", {}, "Places to sit"), h("strong", {}, String(has.seats))) : null, near.map(([k, what, label]) => h("button", { onclick: () => k === null ? open({ places: [what.one] }) : what.one.kind ? open({ spot: what.one }) : openThing(what.one) }, h("span", {}, k === null ? what.one.name : label ?? hang.THINGS[k][0]), h("strong", {}, what.far < 15 ? "Right here" : distance(what.far))))), info(one.o, one.k, one, { at, name: thingName(one) }), ...around(at).slice(0, 2), h("small", {}, one.src === "city" ? "From " + cityCredit : "© OpenStreetMap contributors, " + town.date)];
   },
+  report({ report: one }) {
+    return [h("h1", {}, reports.name(one)), h("p", {}, h("span", { class: "mark" }, "Not checked yet"), " " + one.place + ", " + reports.when(one) + "."), one.late > 10 ? h("small", {}, "There was no GPS for " + one.late + " seconds, so the place can be off.") : null, h("small", {}, "Saved. Add as much as you like."),
+      ...reports.form(one, () => draw()), h("div", { class: "row grow" }, h("button", { class: "main", onclick: close }, "Done"), h("button", { onclick: () => reports.remove(one).then(close).catch(store.trouble.tell) }, "Remove"))];
+  },
+  notice({ notice: one, at }) {
+    return [h("h1", {}, live.title(one)), h("p", {}, h("span", { class: "mark" + (live.isOn(one) ? " bad" : "") }, live.whenSays(one)), " " + known.nameNear(at) + "."), one.what ? text(esc(one.what) + ".") : null, one.says.length ? h("div", { class: "known" }, one.says.map((words) => h("div", {}, words))) : null,
+      h("small", {}, "These notices are made for cars. Often you can still pass on foot."), h("small", {}, "From " + (one.by || "the road owner") + ", through NDW.")];
+  },
   point({ at, shared }) { return [h("h1", {}, shared ? shared.name : "A place on the map"), shared ? text(esc(shared.what + (shared.note ? ": " + shared.note : "")) + "<br><small>Somebody shared this with you.</small>") : text(at[1].toFixed(5) + ", " + at[0].toFixed(5)),
     actions(at, shared?.name ?? "there", h("button", { onclick: () => { if (shared) { const spot = known.addOwn({ ...shared, from: "a friend" }); dots(); open({ spot }); } else startAdding(at); } }, shared ? "Keep it" : "Add a spot")), ...around(at)]; },
 };
+const detail = (item) => DETAIL[["spot", "places", "green", "thing", "report", "notice"].find((kind) => item[kind]) ?? (item.street !== undefined ? "street" : "point")](item);
 function open(item) {
   if (roll.isRolling() || !item) return; S.done = null; drawer.settle("half");
   S.item = item; S.adding = null; S.edit = null; S.wrong = ""; addPin.remove(); if (S.page) setPage(false, true);
@@ -174,7 +214,7 @@ const listTools = () => { const file = h("input", { type: "file", accept: ".kml,
 
 // ---------------------------------------------------------------- the way
 
-function go(at, name) { const spot = planner.snap(at, me.mode()); if (!spot) { S.told = "That is too far from any street I know."; draw(); return; } drawer.settle("half"); goal = spot; goalName = name; S.tab = "go"; dots(); S.item = null; S.adding = null; S.roll = null; ring.remove(); addPin.remove(); drawn("spot", []); if (S.page) setPage(false, true); findWay(true); draw(true); }
+function go(at, name) { const spot = planner.snap(at, me.mode()); if (!spot) { S.told = "That is too far from any street I know."; draw(); return; } drawer.settle("half"); goal = spot; goalName = name; S.tab = "go"; dots(); S.item = null; S.done = null; S.adding = null; S.roll = null; ring.remove(); addPin.remove(); drawn("spot", []); if (S.page) setPage(false, true); findWay(true); draw(true); }
 function findWay(look) {
   const made = plan(you, goal, me.active()); wave = null; streets.wave = -1; board.remove(); S.playing = false; S.head = 0;
   goalPin.setLngLat(goal.point).addTo(map);
@@ -228,6 +268,7 @@ function startRoll() {
   S.playing = false; S.item = S.adding = S.done = S.roll = null; stopWhat(); ring.remove(); addPin.remove(); drawn("spot", []); drawn("others", []); $("tip").hidden = true; if (S.page) setPage(false, true);
   const size = felt.size; let first = true;
   roll.start({ gear: me.gear(), way: () => (goal && route && !route.none ? route : null),
+    flag(ride, quiet) { const here = ride.points.at(-1); if (!here) return say("Still waiting for GPS, so I don’t know where this is yet.", 5); const at = [here.lng, here.lat]; reports.flag({ at, place: known.nameNear(at), ride: ride.id, accuracy: Math.round(here.accuracy), late: Math.round(quiet) }); },
     moved(ride) {
       const here = ride.points.at(-1); if (!here) return; const at = [here.lng, here.lat], last = ride.points.at(-2);
       // The way starts where you really are, not where the pin was.
@@ -244,11 +285,12 @@ function startRoll() {
     } }).catch((error) => { console.error(error); say("Recording did not start: " + error.message, 10); });
 }
 const arrived = () => {
-  const { ride, fresh } = S.done, { missed, seconds } = pieces(ride), one = me.gear(), minutes = Math.max(1, Math.round((ride.points.at(-1).time - ride.points[0].time) / 60000));
+  const { ride, fresh } = S.done, flags = reports.list.filter((one) => one.ride === ride.id), { missed, seconds } = pieces(ride), one = me.gear(), minutes = Math.max(1, Math.round((ride.points.at(-1).time - ride.points[0].time) / 60000));
   const way = (value, label) => h("button", { "aria-pressed": ride.riding === value, onclick: () => { ride.riding = ride.riding === value ? null : value; store.save("rides", ride).catch(store.trouble.tell); draw(); } }, label);
   return [h("h1", {}, "Nice one."), text(esc(distance(rideMetres(ride)) + " in " + minutes + " min on " + one.name + ".")),
     seconds >= QUIET ? text("Your phone recorded nothing for " + roll.span(seconds) + (missed.length > 1 ? ", in " + missed.length + " pieces" : "") + ". On the map that is grey.") : null,
     text(fresh > 0 ? "You felt <b>" + fresh + "</b> piece" + (fresh === 1 ? "" : "s") + " of street for the first time." : "The ride is saved on this phone."),
+    flags.length ? h("button", { onclick: () => setMine("reports") }, "You flagged " + flags.length + (flags.length === 1 ? " place" : " places") + ". Say more, or share") : null,
     isBoard(one) ? h("div", { class: "row grow", role: "group", "aria-label": "How did you stand?" }, way("usual", "My usual stance"), way("switch", "Rode switch")) : null,
     h("div", { class: "row grow" }, h("button", { class: "main", onclick: () => { S.home = true; setTab("find"); } }, "Done"), h("button", { onclick: () => setMine("rides") }, "What it changed")),
     h("button", { onclick: () => openNotes(me.mode(), ride).catch(store.trouble.tell) }, "How was it? Leave a note for the maker")];
@@ -273,7 +315,7 @@ function pick() {
 const HANG = [["best", "Best"], ["toilet", "Toilets"], ["water", "Water"], ["table", "Tables"], ["seat", "Benches"], ["hangplace", "Hangouts"], ["dry", "Dry"], ["game", "Table tennis"], ["book", "Free books"], ["inside", "Libraries"], ["repair", "Bike repair"]];
 function hangNow() {
   if (S.hang === "dry") return known.all().filter((one) => one.kind === "cover").sort((a, b) => far(a.at) - far(b.at));
-  if (S.hang === "best") return hang.hangouts().filter((one) => !lore.isGone(one.o)).map((one) => [one, one.score ** 2 * Math.exp(-far(one.at) / 1200) * (shows.rain ? (one.has.dry?.far < 40 ? 3 : 0.2) : 1)]).sort((a, b) => b[1] - a[1]).slice(0, 80).map(([one]) => one);
+  if (S.hang === "best") return hang.hangouts().filter((one) => !lore.isGone(one.o)).map((one) => [one, one.score ** 2 * Math.exp(-far(one.at) / 1200) * (rainy() ? (one.has.dry?.far < 40 ? 3 : 0.2) : 1)]).sort((a, b) => b[1] - a[1]).slice(0, 80).map(([one]) => one);
   return hang.list(S.hang).sort((a, b) => far(a.at) * (hang.free(a) ? 1 : 2.5) - far(b.at) * (hang.free(b) ? 1 : 2.5));
 }
 const any = ([kind, one]) => (kind === "spot" ? spotItem(one) : kind === "green" ? greenItem(one) : kind === "thing" ? thingItem(one) : placeItem(one));
@@ -290,7 +332,7 @@ const FOCUS = {
 const placeItem1 = (one) => placeItem(one);
 const pairs = () => known.all().filter((one) => one.p > 0.55 && one.kind !== "bench").sort((a, b) => worth(b) - worth(a)).map((spot) => [spot, eatNow().filter((one) => metresBetween(one.at, spot.at) < 200)[0]]).filter(([, food], n, list) => food && list.findIndex(([, other]) => other === food) === n).slice(0, 9).map(([spot, food]) => h("div", { class: "box" }, spotItem(spot), placeItem(food, spot.at)));
 const focusRow = () => h("div", { class: "focus" }, Object.entries(FOCUS).map(([id, { label, icon }]) => h("button", { "aria-pressed": !(S.home && !S.page) && id === S.focus, onclick: () => setFocus(id), html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icon + '"/></svg>' + label })));
-const homePanel = () => [h("h1", {}, "What are you up for?"), focusRow(), h("div", { class: "row grow" }, h("button", { class: "main", onclick: startRoll }, "Just ride"), h("button", { onclick: () => setMine("garage") }, me.gear().name))];
+const homePanel = () => [h("h1", {}, "What are you up for?"), sky(), focusRow(), h("div", { class: "row grow" }, h("button", { class: "main", onclick: startRoll }, "Just ride"), h("button", { onclick: () => setMine("garage") }, me.gear().name), h("button", { class: "flag", "aria-label": "Flag something where I am", title: "Flag something where I am", onclick: flagHere, html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SIGNS.flag[1] + '"/></svg>' }))];
 function setFocus(id, kind) { S.home = false; if (id === "new" && S.focus !== "new") S.picks = null; S.focus = id; if (kind) S.kind = kind; S.many = 14; if (id === "new" && !S.picks) pick(); setTab("find"); dots(true); }
 const eatNow = () => town.places.filter((one) => one.k === "eat" && TASTES[S.taste][1](one)).map((one) => { const now = openNow(one.hours); return [one, (now ? (now.open ? 1 : 0.1) : 0.45) * Math.exp(-far(one.at) / 700)]; }).sort((a, b) => b[1] - a[1]).map(([one]) => one);
 const nextCheck = () => known.toCheck(you.point, S.skipped)[0];
@@ -299,7 +341,7 @@ const why = (spot) => "The map thinks: <b>" + known.verdict(spot).toLowerCase() 
 const SECTIONS = {
   find: { label: "Find", icon: "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16.5 16.5L21 21", panel: () => S.home ? homePanel() : [focusRow(), ...FOCUS[S.focus].panel()], page: () => [focusRow(), ...FOCUS[S.focus].page()] },
   go: { label: "Go", icon: "M6 20a2 2 0 1 0 0-4a2 2 0 0 0 0 4M18 8a2 2 0 1 0 0-4a2 2 0 0 0 0 4M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7", panel: () => [h("h1", {}, goal ? "To " + goalName : "Go somewhere"), Object.assign(chips(me.profiles.map((one) => [one.id, one.name]), me.active().id, setProfile), { className: "chips ways-row" }),
-      !goal ? text("Search for a place above, click anything on the map, or pick one of these. Drag “You” to where you are.") : route.none ? text(esc(route.none)) : [facts(route, route.line), h("div", { class: "row grow" }, h("button", { class: "main", onclick: startRoll }, "Roll"), h("button", { onclick: () => play(!S.playing) }, S.playing ? "Pause" : "Look ahead")),
+      !goal ? text("Search for a place above, click anything on the map, or pick one of these. Drag “You” to where you are.") : route.none ? text(esc(route.none)) : [facts(route, route.line), dryWay(), h("div", { class: "row grow" }, h("button", { class: "main", onclick: startRoll }, "Roll"), h("button", { onclick: () => play(!S.playing) }, S.playing ? "Pause" : "Look ahead")), onTheWay(),
         routeStrip(), h("p", { id: "now" }, why2(route) || "From the side. Yellow is ground you felt yourself."),
         h("div", { class: "row grow" }, h("button", { onclick: keepWay }, "Keep"), h("button", { onclick: showSearch }, "How it’s found"), h("button", { onclick: () => { goal = route = null; hideWay(); board.remove(); draw(true); } }, "Clear"))],
       goal ? null : h("button", { class: "main", onclick: startRoll }, "Just ride"), tuning(), goal ? null : [keptWays(), h("div", { class: "list" }, spotsNow().slice(0, 4).map(spotItem))]],
@@ -311,7 +353,7 @@ const SECTIONS = {
     page: () => { const spot = nextCheck(), photo = spot && photoAt(spot.at); return [h("h1", {}, "Can you skate this?"), spot ? h("div", { class: "deck" }, h("div", { class: "photos" }, h("div", { class: "big" }, picture(spot)), photo ? h("div", { class: "big street" }, photo.element) : null, photo ? h("small", {}, photo.says) : null), h("div", { class: "talk" }, h("h1", {}, spot.name), text(esc(about(spot)) + "."), text(why(spot)), answers(spot, nextOne), h("div", { class: "row grow" }, h("button", { onclick: () => { S.skipped.add(spot.id); nextOne(); } }, "I don’t know it"), h("button", { onclick: () => open({ spot }) }, "See it on the map")), h("small", {}, "Keys: G is good, N is nothing there, space is the next one."))) : text("You have seen them all."),
       h("div", { class: "half" }, h("div", { class: "box" }, looksFor()), h("div", { class: "box" }, h("h2", {}, "What it thinks now"), h("div", { class: "facts" }, [["Looks good", (p) => p > 0.7], ["Maybe", (p) => p > 0.45 && p <= 0.7], ["Doubtful", (p) => p <= 0.45]].map(([label, test]) => h("div", {}, h("strong", {}, known.all().filter((one) => one.x && test(one.p)).length), label.toLowerCase()))), text("You have checked <b>" + known.said.size + "</b>. These numbers move with every answer.")))]; } },
 };
-const mineChips = () => chips([["garage", "Garage"], ["ways", "Profiles"], ["rides", "Rides"], ["data", "Data"]], S.mine, setMine);
+const mineChips = () => chips([["garage", "Garage"], ["ways", "Profiles"], ["rides", "Rides"], ["reports", "Reports"], ["data", "Data"]], S.mine, setMine);
 const noRides = () => [h("h1", {}, "What your rides change"), text("Every ride you record teaches the map how rough your streets really are. You have none here yet."), h("button", { class: "main", onclick: startRoll }, "Just ride"), h("small", {}, "Did you ride with another browser? Save a copy there, and open it under Your data.")];
 const yours = () => dataPanel({ mode: me.mode(), again: () => { dots(); draw(); }, show: showRide, theirs: (list) => { closeSheet(); drawRides(list); } });
 function setMine(id) { S.mine = id; setTab("you"); }
@@ -361,6 +403,7 @@ const offer = () => S.offer ? h("div", { class: "box offer" }, h("h2", {}, "Try 
 const MINE = {
   garage: { panel: () => [h("h1", {}, "Your garage"), rack(), bench()], page: () => [h("h1", {}, "Your garage"), h("div", { class: "half" }, h("div", { class: "box" }, rack()), h("div", { class: "box" }, bench()))] },
   ways: { panel: () => [h("h1", {}, "Your ways"), offer(), chips(me.profiles.map((one) => [one.id, one.name]), me.active().id, setProfile), editor()], page: () => [h("h1", {}, "Your ways"), offer(), h("div", { class: "half" }, h("div", { class: "list" }, me.profiles.map((one) => h("button", { class: "item card", "aria-pressed": one === me.active(), onclick: () => setProfile(one.id) }, h("span", {}, h("strong", {}, one.name), one.likes.length ? one.likes.map((k) => me.LIKES[k]).join(", ") : "Everything", h("span", { class: "print", html: Object.keys(me.WISHES).map((key) => { const [, low, high] = me.WISHES[key]; return '<i style="height:' + (4 + (one.wish[key] - low) / (high - low) * 30).toFixed(0) + 'px"></i>'; }).join("") }))))), h("div", { class: "box" }, editor()))] },
+  reports: { panel: reportPanel, page: () => [h("div", { class: "one" }, reportPanel().flat(3).filter(Boolean))] },
   data: { panel: yours, page: () => [h("div", { class: "one" }, yours().flat(3).filter(Boolean))] },
   rides: { panel: () => !rides.length ? noRides() : [h("h1", {}, "What your rides changed"), dragStrip(drawShakes), h("p", { id: "now" }, "How much your phone shook."), h("button", { class: "main", onclick: () => play(!S.playing) }, S.playing ? "Pause" : "Play my rides"), h("h2", {}, "Where we were most wrong"),
       h("div", { class: "list" }, byName().slice(0, 12).map((one) => h("button", { class: "item", style: "grid-template-columns:1fr", onclick: () => open(streetAt(one.i)) }, h("span", {}, h("strong", {}, one.name), h("span", { html: one.was.toFixed(1) + " → <b>" + one.is.toFixed(1) + "</b>, " + (one.is > one.was ? "rougher" : "smoother") + " than we thought" })))))],
@@ -414,11 +457,11 @@ function draw(top) {
   strip = null; const part = SECTIONS[S.tab], box = S.page ? $("page") : $("panel"), kept = box.scrollTop;
   for (const b of $("bar").children) b.setAttribute("aria-pressed", b.dataset.tab === S.tab);
   $("page").hidden = !S.page; $("drawer").hidden = S.page; $("as-map").setAttribute("aria-pressed", !S.page); $("as-page").setAttribute("aria-pressed", S.page);
-  if (S.page) $("page").replaceChildren(S.item ? h("div", { class: "one" }, h("button", { class: "back", onclick: close }, "← " + part.label), DETAIL[S.item.spot ? "spot" : S.item.places ? "places" : S.item.green ? "green" : S.item.thing ? "thing" : S.item.street !== undefined ? "street" : "point"](S.item)) : h("div", {}, part.page().flat(3)));
-  else $("panel").replaceChildren(...(S.done ? arrived() : S.adding ? addForm() : S.item ? [h("button", { class: "back", onclick: close }, "← " + part.label), ...DETAIL[S.item.spot ? "spot" : S.item.places ? "places" : S.item.green ? "green" : S.item.thing ? "thing" : S.item.street !== undefined ? "street" : "point"](S.item)] : part.panel()).flat(3).filter(Boolean));
+  if (S.page) $("page").replaceChildren(S.item ? h("div", { class: "one" }, h("button", { class: "back", onclick: close }, "← " + part.label), detail(S.item)) : h("div", {}, part.page().flat(3)));
+  else $("panel").replaceChildren(...(S.done ? arrived() : S.adding ? addForm() : S.item ? [h("button", { class: "back", onclick: close }, "← " + part.label), ...detail(S.item)] : part.panel()).flat(3).filter(Boolean));
   for (const id of ["panel", "drawer"]) $(id).classList.toggle("small", S.tab === "find" && S.home && !S.done && !S.adding && !S.item);
   drawer.title($("panel").querySelector("h1")?.textContent ?? FOCUS[S.focus].label);
-  if (!S.page && bottomPanel()) for (const row of $("panel").querySelectorAll(".focus + .chips, .ways-row")) { const on = row.querySelector("[aria-pressed=true]"); if (on) row.scrollLeft = on.getBoundingClientRect().left - row.getBoundingClientRect().left - 60; }
+  if (!S.page && bottomPanel()) for (const row of $("panel").querySelectorAll(".focus + .chips, .ways-row, #panel > .chips:first-child")) { const on = row.querySelector("[aria-pressed=true]"); if (on) row.scrollLeft = on.getBoundingClientRect().left - row.getBoundingClientRect().left - 60; }
   box.scrollTop = top ? 0 : kept;
 }
 function setPage(on, quiet) { S.page = on; if (on && S.tab === "go" && goal && !S.what) askWhatIf(); S.playing = false; if (!quiet) draw(true); }
@@ -449,7 +492,7 @@ function dots(move) {
 $("bar").append(...Object.entries(SECTIONS).map(([id, { label, icon }]) => h("button", { "data-tab": id, onclick: () => { if (id === S.tab && drawer.isLow() && !S.page) return drawer.settle("half"); if (id === "find" && S.tab === "find" && !S.item && !S.adding && !S.done) S.home = !S.home; setTab(id); }, html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icon + '"/></svg>' + label })));
 $("me").onclick = findMe; $("as-map").onclick = () => setPage(false); $("as-page").onclick = () => setPage(true);
 $("layers").onclick = () => { const on = $("shows").hidden; if (on) drawer.settle("low"); $("shows").hidden = !on; $("layers").setAttribute("aria-expanded", on); };
-$("shows").append(...[["needs", "Toilets and water"], ["rain", "Rainy day"], ["habitats", "Habitats"], ["paving", "Paving"], ["spots", "Skate spots"], ["town", "Food and shops"], ["rides", "Streets I felt"], ["slopes", "Slopes and drops"], ["tall", "3D buildings"]].map(([id, label]) => h("label", {}, label, Object.assign(h("input", { type: "checkbox", id: "show-" + id, onchange: (event) => { show(id, event.target.checked); if (S.page) setPage(false); else if (id === "rain") draw(!bottomPanel()); } }), { checked: shows[id] }))),
+$("shows").append(...[["needs", "Toilets and water"], ["rain", "Rainy day"], ["habitats", "Habitats"], ["paving", "Paving"], ["spots", "Skate spots"], ["town", "Food and shops"], ["works", "Roadworks and events"], ["reports", "My reports"], ["rides", "Streets I felt"], ...(hasOutside ? [["trees", "Trees"], ["lights", "Street lights"], ["small", "Bins and drains"]] : []), ["slopes", "Slopes and drops"], ["tall", "3D buildings"]].map(([id, label]) => h("label", {}, label, Object.assign(h("input", { type: "checkbox", id: "show-" + id, onchange: (event) => { show(id, event.target.checked); if (["trees", "lights", "small", "tall"].includes(id)) showOutside(id); if (S.page) setPage(false); else if (id === "rain") draw(!bottomPanel()); } }), { checked: shows[id] }))),
   h("div", { class: "key" }, GROUND.map((one) => h("span", {}, h("i", { style: "background-image:url(" + pattern(one).toDataURL() + ")" }), one.label))));
 
 // ---------------------------------------------------------------- search: everything in one box
@@ -459,7 +502,7 @@ const things = [...known.all().map((spot) => ({ get name() { return spot.name; }
 things.push(...hang.things.filter((one) => one.k !== "seat").map((one) => ({ name: thingName(one), about: hang.THINGS[one.k][0], words: (thingName(one) + " " + hang.THINGS[one.k].join(" ")).toLowerCase(), at: one.at, act: () => openThing(one), weight: 0.9 })));
 things.push(...parks.filter((one) => one.n).map((one) => ({ name: one.n, about: "Park", words: one.n.toLowerCase() + " park", at: one.at, act: () => open({ green: one, at: one.at }), weight: 1 })));
 { const seen = new Set(); for (let i = 0; i < network.count; i++) { const name = network.name(i); if (name && !seen.has(name)) { seen.add(name); things.push({ name, about: "Street", words: name.toLowerCase(), ...streetAt(i), act: () => open(streetAt(i)), weight: 1.1 }); } } }
-const commands = [["Add a spot", "add new spot", () => { setFocus("skate"); startAdding(); }], ["Ledges near you", "ledge ledges wall curb grind", () => { setFocus("skate", "ledge"); }], ["Hills near you", "hill hills slope downhill", () => { setFocus("skate", "hill"); }], ["Smooth streets", "smooth flat street cruise", () => { setFocus("skate", "smooth"); }], ["Stairs near you", "stairs stair steps gap", () => setFocus("skate", "stairs")], ["Benches", "bench benches", () => setFocus("skate", "bench")], ["Toilets near you", "toilet toilets wc", () => { S.hang = "toilet"; setFocus("hang"); }], ["Drinking water near you", "water drink tap fountain", () => { S.hang = "water"; setFocus("hang"); }], ["Hang out", "hang hangout chill sit", () => { S.hang = "best"; setFocus("hang"); }], ["Shops", "shop shops store", () => setFocus("shop")], ["Parks", "parks green playground", () => setFocus("parks")], ["Surprise me", "surprise explore random new", () => setFocus("new")], ["Skateparks", "skatepark park bowl", () => { setFocus("skate", "park"); }], ["Food that is open now", "food eat open hungry", () => setFocus("eat")], ["Play my rides", "rides play my", () => { setPage(false, true); setMine("rides"); play(true); }], ["3D buildings", "3d buildings", () => $("show-tall").click()], ["Slopes on the map", "slopes incline height", () => $("show-slopes").click()], ["My garage", "garage board wheels skates bike gear", () => setMine("garage")], ["Your data", "data backup copy export import file save rides", () => setMine("data")], ["Just ride", "ride roll record start go", () => startRoll()], ["My profiles", "profile profiles way ways style", () => setMine("ways")], ["Dry places", "rain dry covered cover weather roof", () => { if (!shows.rain) $("show-rain").click(); setFocus("skate", "cover"); }], ["Habitats", "habitat habitats", () => $("show-habitats").click()], ["Teach the map", "teach check rate learn", () => setTab("teach")]];
+const commands = [["Add a spot", "add new spot", () => { setFocus("skate"); startAdding(); }], ["Ledges near you", "ledge ledges wall curb grind", () => { setFocus("skate", "ledge"); }], ["Hills near you", "hill hills slope downhill", () => { setFocus("skate", "hill"); }], ["Smooth streets", "smooth flat street cruise", () => { setFocus("skate", "smooth"); }], ["Stairs near you", "stairs stair steps gap", () => setFocus("skate", "stairs")], ["Benches", "bench benches", () => setFocus("skate", "bench")], ["Toilets near you", "toilet toilets wc", () => { S.hang = "toilet"; setFocus("hang"); }], ["Drinking water near you", "water drink tap fountain", () => { S.hang = "water"; setFocus("hang"); }], ["Hang out", "hang hangout chill sit", () => { S.hang = "best"; setFocus("hang"); }], ["Shops", "shop shops store", () => setFocus("shop")], ["Parks", "parks green playground", () => setFocus("parks")], ["Surprise me", "surprise explore random new", () => setFocus("new")], ["Skateparks", "skatepark park bowl", () => { setFocus("skate", "park"); }], ["Food that is open now", "food eat open hungry", () => setFocus("eat")], ["Play my rides", "rides play my", () => { setPage(false, true); setMine("rides"); play(true); }], ["3D buildings", "3d buildings", () => $("show-tall").click()], ["Slopes on the map", "slopes incline height", () => $("show-slopes").click()], ["My garage", "garage board wheels skates bike gear", () => setMine("garage")], ["Your data", "data backup copy export import file save rides", () => setMine("data")], ["Flag something here", "flag report loose bricks glass hole broken problem", () => flagHere()], ["Your reports", "reports flags", () => setMine("reports")], ["Just ride", "ride roll record start go", () => startRoll()], ["My profiles", "profile profiles way ways style", () => setMine("ways")], ["Dry places", "rain dry covered cover weather roof", () => { if (!shows.rain) $("show-rain").click(); setFocus("skate", "cover"); }], ["Habitats", "habitat habitats", () => $("show-habitats").click()], ["Teach the map", "teach check rate learn", () => setTab("teach")]];
 let hits = [], chosen = 0;
 function search() {
   const typed = $("ask").value.trim(), q = typed.toLowerCase(), at = known.placeIn(typed); chosen = 0;
@@ -487,6 +530,9 @@ addEventListener("keydown", (event) => {
 const inBuilding = new Map(); for (const one of town.places) if (one.b !== undefined) inBuilding.set(one.b, [...(inBuilding.get(one.b) ?? []), one]);
 for (const list of inBuilding.values()) list.sort((a, b) => (a.k === "eat" ? 0 : 1) - (b.k === "eat" ? 0 : 1));
 function under(p, exact) {
+  const [mark] = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ["reports", "works", "works-closed"] });
+  if (mark?.layer.id === "reports") { const one = reports.list[mark.properties.n]; if (one) return { report: one, at: one.at }; }
+  if (mark?.layer.id === "works") { const one = S.works?.[mark.properties.n]; if (one) return { notice: one, at: one.at }; }
   const at = map.unproject(p).toArray(), [dot] = shows.spots ? map.queryRenderedFeatures([[p.x - 7, p.y - 7], [p.x + 7, p.y + 7]], { layers: ["spots"], filter: ["==", ["get", "on"], 1] }) : []; if (dot) return { spot: known.all()[dot.properties.n] };
   const [sign] = map.queryRenderedFeatures([[p.x - 4, p.y - 4], [p.x + 4, p.y + 4]], { layers: ["sign-hits", "signs"] }); if (sign) { const one = signed[sign.properties.n]; if (one) return one.mine ? { spot: one.mine } : { thing: one, at: one.at }; }
   const [hit] = map.queryRenderedFeatures([[p.x - 6, p.y - 6], [p.x + 6, p.y + 6]], { layers: ["hits", "hit-names"] }); if (hit) return hit.properties.t !== undefined ? { places: [town.places[hit.properties.t]] } : { green: parks[hit.properties.g], at: parks[hit.properties.g].at };
@@ -499,7 +545,7 @@ let wasTyping = false; for (const what of ["touchstart", "mousedown"]) map.on(wh
 drawer.watch(map);
 map.on("click", ({ point: p }) => { if (roll.isRolling()) return; if (wasTyping) { wasTyping = false; return; } if (S.adding) { S.adding.at = map.unproject(p).toArray(); addPin.setLngLat(S.adding.at); return; } open(under(p, true)); });
 map.on("mousemove", ({ point: p }) => { if (roll.isRolling()) return; const one = under(p); streets.hovered = one?.street ?? -1; map.triggerRepaint(); map.getCanvas().style.cursor = one ? "pointer" : ""; const t = $("tip"); t.hidden = !one; if (!one) return;
-  t.innerHTML = one.spot ? "<b>" + esc(one.spot.name) + "</b><br>" + esc(known.verdict(one.spot)) : one.thing ? "<b>" + esc(thingName(one.thing)) + "</b><br>" + esc(thingAbout(one.thing)) : one.green ? "<b>" + esc(greenName(one.green)) + "</b>" : one.places ? one.places.slice(0, 3).map((x) => "<b>" + esc(x.name ?? kindOf(x)) + "</b>").join("<br>") + (one.places.length > 3 ? "<br>and " + (one.places.length - 3) + " more" : "") : "<b>" + esc(network.name(one.street) ?? "Path") + "</b><br>" + esc(paves(network.fact("paving", one.street))); t.style.transform = "translate(" + Math.min(innerWidth - 230, p.x + 16) + "px," + (p.y + 18) + "px)"; });
+  t.innerHTML = one.report ? "<b>" + esc(reports.name(one.report)) + "</b><br>" + esc(reports.when(one.report)) : one.notice ? "<b>" + esc(live.title(one.notice)) + "</b><br>" + esc(live.whenSays(one.notice)) : one.spot ? "<b>" + esc(one.spot.name) + "</b><br>" + esc(known.verdict(one.spot)) : one.thing ? "<b>" + esc(thingName(one.thing)) + "</b><br>" + esc(thingAbout(one.thing)) : one.green ? "<b>" + esc(greenName(one.green)) + "</b>" : one.places ? one.places.slice(0, 3).map((x) => "<b>" + esc(x.name ?? kindOf(x)) + "</b>").join("<br>") + (one.places.length > 3 ? "<br>and " + (one.places.length - 3) + " more" : "") : "<b>" + esc(network.name(one.street) ?? "Path") + "</b><br>" + esc(paves(network.fact("paving", one.street))); t.style.transform = "translate(" + Math.min(innerWidth - 230, p.x + 16) + "px," + (p.y + 18) + "px)"; });
 map.on("mouseout", () => { $("tip").hidden = true; streets.hovered = -1; });
 map.on("dragstart", () => { S.free = true; });
 
@@ -516,6 +562,10 @@ function frame(now) {
   if (!calm) streets.time = now / 1000;
 }
 dress(); dots(); draw(); requestAnimationFrame(frame);
+reports.paint(); showOutside("trees");
+const tellSky = () => { if (!roll.isRolling() && !S.page && !S.item && !S.adding && !S.done && !S.playing && !drawer.isTyping() && ((S.tab === "find" && S.home) || (S.tab === "go" && !S.tune))) draw(); };
+live.changed(() => { feelRain(); paintWorks(); tellSky(); }); live.start();
+setInterval(() => { if (document.visibilityState === "visible" && feelRain()) tellSky(); }, 60000);
 lore.ready.then(() => { if (lore.photoCount()) draw(); });
 // The credits are open at first and fold up behind their button.
 setTimeout(() => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"), bottomPanel() ? 0 : 6000);
@@ -527,4 +577,4 @@ map.once("idle", () => fetchRest().catch((error) => console.warn("Not everything
 setTimeout(() => fetchRest().catch(() => {}), 8000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch((error) => console.warn("No offline start:", error.message));
 // For trying things out in the browser's console.
-window.skatemap = { store, streetAt, startRoll, setYou, facts: lore, hang, openThing, shareList, setFocus, dots, dress, photograph, me, setMine, setProfile, setWish, tryTrips, S, known, map, $, setTab, setPage, open, go, play, startAdding, showSearch, search, close, nextCheck, town, get route() { return route; } };
+window.skatemap = { store, live, reports, report, show, showOutside, streetAt, startRoll, setYou, facts: lore, hang, openThing, shareList, setFocus, dots, dress, photograph, me, setMine, setProfile, setWish, tryTrips, S, known, map, $, setTab, setPage, open, go, play, startAdding, showSearch, search, close, nextCheck, town, get route() { return route; } };
