@@ -1,8 +1,8 @@
 # skatemap
 
-A map that finds your way from A to B the way *you* like it: on a board, on foot or by bike. It knows
-the surface, traffic, sidewalks, bike lanes and light of every street, and it learns how rough streets
-are from your own rides. It is a plain website, made to work without an account and without internet.
+A skate guide to your city: spots, food, places to hang out, and a way there that suits *you*, on a board, on foot or
+by bike. It knows the surface, traffic, sidewalks, bike lanes, slopes and light of the streets, and it learns how rough
+they are from your own rides. It is a plain website, made to work without an account and without internet.
 
 ## Try it
 
@@ -15,17 +15,19 @@ python -m http.server 8000 --bind 127.0.0.1
 Then open http://localhost:8000. A phone only gives a website its GPS and motion sensor over https,
 so recording on a phone works once the site is on GitHub Pages (or another https address).
 
+The first app is still there as `old.html`, until the new one has done a real ride. Both use the same saved data.
+
 ## What stays private
 
-- The browser may only talk to the address the site itself is on; the page blocks everything else, with one
-  exception below. There is no map company, no search service and no statistics.
-- The exception is "Satellite photo", off until you switch it on. Those pictures come from PDOK, the map
-  service of the Dutch government, which can then see which part of the city you look at.
-- The city is downloaded once (Groningen: 13 MB, and then the street photos). After that, searching, planning
+- The browser may only talk to the address the site itself is on; the page blocks everything else. There is no map company, no search service and no statistics.
+- One exception, only in `old.html`: "Satellite photo", off until you switch it on. Those pictures come from PDOK, the
+  map service of the Dutch government, which can then see which part of the city you look at.
+- The city is downloaded once (Groningen: 39 MB, and then the street photos). The map starts after the first 16 MB. After that, searching, planning
   and looking at the map happen on your device. All street photos come as one file, so nobody can see which
   street you look at.
-- Rides, notes, photos, marks and settings are saved in your browser. If you clear the browser's
-  data they are gone, so use "Save a copy" under You. That file shows where you have been.
+- Rides, answers, spots, photos, gear and settings are saved in your browser. If you clear the browser's data they are
+  gone, so use "Save a copy" under You, Data. That file shows where you have been. "Open a copy" puts it in another
+  browser, beside what is already there; the newest answer wins.
 - Whoever hosts the site can see that somebody downloads it, as with every website.
 
 ## Recording a ride
@@ -41,10 +43,10 @@ brick. That stays on your phone and in "Save a copy"; it is not in what you shar
 
 ## Notes for the maker
 
-After a ride, and in the garage, you can write what should be better. "Share" makes one file with your notes and,
+After a ride, and under You, Data, you can write what should be better. "Share" makes one file with your notes and,
 if you choose that, your rides, and opens the share menu of your phone. The app itself still sends nothing.
 Shared rides leave out everything within 200 m of where any of your rides started or ended, and names and clock
-times. The kind of phone goes along. To read such a file: Garage, Your data, "Open a file". It is only shown,
+times. The kind of phone goes along. To read such a file: You, Data, "Open a copy". It is only shown,
 not added to your own data.
 
 ## How a route is chosen
@@ -57,7 +59,7 @@ Roughness goes from 0 (very smooth) to 10. For each street the best available an
 measured by you, reported by an OpenStreetMap mapper, predicted from streets with the same paving, or
 unknown. The app always says which one it is.
 
-What it does not know yet: hills (there is no height data), how busy a road really is (that comes from
+What it does not know yet: slopes outside the part of the city where heights were measured, how busy a road really is (that comes from
 the kind of road and its speed limit), and roadworks.
 
 ## City data
@@ -66,7 +68,18 @@ Each city is a folder in `packs/`, made by the harvester (`../harvester`). See i
 
 ## Files
 
-- `js/app.js`: the screens. A map with a street along the bottom (the dock); everything else is a sheet over it.
+The app (`index.html`, `guide.css`) is in `js/guide/`:
+
+- `main.js`: the screens. Search, panel, map buttons and bar never move
+- `city.js`: loading the city, the map and its layers, and what your rides say. The only file that names a city
+- `spots.js`, `hang.js`, `facts.js`, `town.js`, `finder.js`: spots and places, what is known about them, and hills
+- `way.js`, `side.js`, `streets.js`, `paving.js`: your way, seen from the side, and the streets and paving on the map
+- `roll.js`: the screen while you ride
+- `you.js`, `boards.js`, `data.js`, `sheet.js`: your garage and profiles, your data, and a sheet over the screen
+
+Shared by both apps, or only for the first one (`old.html`, `style.css`):
+
+- `js/app.js`: the screens of the first app. A map with a street along the bottom (the dock); everything else is a sheet over it.
 - `js/strip.js`: the street seen from the side, which becomes your route unrolled
 - `js/drawings.js`: boards, bikes and shoes, drawn from their real sizes, and the colours of the app
 - `js/garage.js`, `js/wishes.js`, `js/card.js`: the garage, how you like to ride, and the street card

@@ -5,6 +5,8 @@
 !/.nojekyll
 !/README.md
 !/index.html
+!/old.html
+!/guide.css
 !/style.css
 !/sw.js
 !/manifest.json
@@ -12,3 +14,7 @@
 !/packs/
 !/vendor/
 .env*
+
+# Real rides never go online, also not from the folders above.
+rides*.json
+*my-data*.json

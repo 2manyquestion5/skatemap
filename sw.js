@@ -1,11 +1,13 @@
 // Lets the app start without internet: it keeps a copy of the app's own files. The newest version
 // is always tried first. The area packs are kept by js/pack.js.
 const KEPT = "app";
-const FILES = ["./", "style.css", "manifest.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js",
+const FILES = ["./", "guide.css", "old.html", "style.css", "manifest.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js",
   "vendor/type/rubik.woff2", "vendor/type/shrikhand.woff2",
   "vendor/fonts/Liberation Sans Regular/0-255.pbf", "vendor/fonts/Liberation Sans Regular/256-511.pbf",
   ...["app", "card", "carry", "drawings", "garage", "gear", "ideas", "look", "map", "network", "pack", "page", "pocket", "preferences", "recorder", "ride", "roughness", "routes", "search", "sound", "store", "strip", "wishes"]
-    .map((name) => "js/" + name + ".js")];
+    .map((name) => "js/" + name + ".js"),
+  ...["boards", "city", "data", "facts", "finder", "hang", "main", "paving", "roll", "sheet", "side", "spots", "streets", "town", "way", "you"]
+    .map((name) => "js/guide/" + name + ".js")];
 
 self.addEventListener("install", (event) => event.waitUntil(
   caches.open(KEPT).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting())));
