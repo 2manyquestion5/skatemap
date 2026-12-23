@@ -74,6 +74,7 @@ The app (`index.html`, `guide.css`) is in `js/guide/`:
 - `city.js`: loading the city, the map and its layers, and what your rides say. The only file that names a city
 - `spots.js`, `hang.js`, `facts.js`, `town.js`, `finder.js`: spots and places, what is known about them, and hills
 - `way.js`, `side.js`, `streets.js`, `paving.js`: your way, seen from the side, and the streets and paving on the map
+- `drawer.js`: on a phone, the panel that goes up and down, and room for the keyboard
 - `roll.js`: the screen while you ride
 - `you.js`, `boards.js`, `data.js`, `sheet.js`: your garage and profiles, your data, and a sheet over the screen
 

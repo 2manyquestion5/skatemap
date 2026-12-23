@@ -10,6 +10,7 @@ import { plan, prefsOf, trackOf, along, topOf, flood, difference, whatIf, overTr
 import { COLOURS, lookOf, ART, METALS, RUBBER, STICKERS, RISERS, isBoard, spec, thumb, deckView, sideBits, stickerSign, wheelsNow, metalNow, fits, rollStage, picture as photograph } from "./boards.js";
 import { drawSide, rider, stand } from "./side.js";
 import * as roll from "./roll.js";
+import * as drawer from "./drawer.js";
 import { dataPanel, openNotes } from "./data.js";
 import { closeSheet, isOpen } from "./sheet.js";
 import * as store from "../store.js";
@@ -35,8 +36,8 @@ const chips = (list, now, pick) => h("div", { class: "chips" }, list.map(([id, l
 const S = { home: true, done: null, tab: "find", focus: "skate", shop: "all", hang: "best", edit: null, wrong: "", green: "all", picks: null, bench: "setup", floor: "Bricks", stick: -1, page: false, item: null, kind: "all", taste: 0, mine: "garage", adds: false, offer: null, tune: false, what: null, trips: null, skipped: new Set(), adding: null, head: 0, playing: false, many: 14 };
 let you = planner.snap(store.read("place", centre), me.mode()) ?? planner.snap(centre, me.mode()), goal = null, goalName = "", route = null, wave = null;
 const ridesOpen = () => S.tab === "you" && S.mine === "rides";
-const bottomPanel = () => innerWidth <= 820;
-const room = () => bottomPanel() ? { top: 130, bottom: innerHeight * 0.44 + 100, left: 40, right: 40 } : { top: 90, bottom: 110, left: 450, right: 60 };
+const bottomPanel = drawer.isPhone;
+const room = () => bottomPanel() ? { top: 84, bottom: drawer.covers() + 24, left: 40, right: 40 } : { top: 90, bottom: 110, left: 450, right: 60 };
 const pitch = (flat = 0) => (shows.tall ? Math.max(52, flat) : flat);
 const lookAt = (points, zoom = 17.2, turn = 0, tilt = 0) => { const b = new maplibregl.LngLatBounds(points[0], points[0]); points.forEach((p) => b.extend(p)); map.fitBounds(b, { padding: room(), maxZoom: zoom, bearing: turn, pitch: pitch(tilt), duration: calm ? 0 : 1000 }); };
 const far = (at) => metresBetween(you.point, at);
@@ -151,7 +152,7 @@ const DETAIL = {
     actions(at, shared?.name ?? "there", h("button", { onclick: () => { if (shared) { const spot = known.addOwn({ ...shared, from: "a friend" }); dots(); open({ spot }); } else startAdding(at); } }, shared ? "Keep it" : "Add a spot")), ...around(at)]; },
 };
 function open(item) {
-  if (roll.isRolling() || !item) return; S.done = null;
+  if (roll.isRolling() || !item) return; S.done = null; drawer.settle("half");
   S.item = item; S.adding = null; S.edit = null; S.wrong = ""; addPin.remove(); if (S.page) setPage(false, true);
   const at = item.spot?.at ?? item.places?.[0].at ?? item.at, spot = item.spot;
   ring.setLngLat(at).addTo(map); drawn("spot", (spot?.lines ?? []).map((l) => lineOf(l)));
@@ -173,7 +174,7 @@ const listTools = () => { const file = h("input", { type: "file", accept: ".kml,
 
 // ---------------------------------------------------------------- the way
 
-function go(at, name) { const spot = planner.snap(at, me.mode()); if (!spot) { S.told = "That is too far from any street I know."; draw(); return; } goal = spot; goalName = name; S.tab = "go"; dots(); S.item = null; S.adding = null; S.roll = null; ring.remove(); addPin.remove(); drawn("spot", []); if (S.page) setPage(false, true); findWay(true); draw(true); }
+function go(at, name) { const spot = planner.snap(at, me.mode()); if (!spot) { S.told = "That is too far from any street I know."; draw(); return; } drawer.settle("half"); goal = spot; goalName = name; S.tab = "go"; dots(); S.item = null; S.adding = null; S.roll = null; ring.remove(); addPin.remove(); drawn("spot", []); if (S.page) setPage(false, true); findWay(true); draw(true); }
 function findWay(look) {
   const made = plan(you, goal, me.active()); wave = null; streets.wave = -1; board.remove(); S.playing = false; S.head = 0;
   goalPin.setLngLat(goal.point).addTo(map);
@@ -409,16 +410,20 @@ function showSearch() { const { best, reached } = flood(you, goal, me.active(), 
 
 function draw(top) {
   if (roll.isRolling()) return;
+  if (top && drawer.isLow()) drawer.settle("half");      // something new to read
   strip = null; const part = SECTIONS[S.tab], box = S.page ? $("page") : $("panel"), kept = box.scrollTop;
   for (const b of $("bar").children) b.setAttribute("aria-pressed", b.dataset.tab === S.tab);
-  $("page").hidden = !S.page; $("panel").hidden = S.page; $("as-map").setAttribute("aria-pressed", !S.page); $("as-page").setAttribute("aria-pressed", S.page);
+  $("page").hidden = !S.page; $("drawer").hidden = S.page; $("as-map").setAttribute("aria-pressed", !S.page); $("as-page").setAttribute("aria-pressed", S.page);
   if (S.page) $("page").replaceChildren(S.item ? h("div", { class: "one" }, h("button", { class: "back", onclick: close }, "← " + part.label), DETAIL[S.item.spot ? "spot" : S.item.places ? "places" : S.item.green ? "green" : S.item.thing ? "thing" : S.item.street !== undefined ? "street" : "point"](S.item)) : h("div", {}, part.page().flat(3)));
   else $("panel").replaceChildren(...(S.done ? arrived() : S.adding ? addForm() : S.item ? [h("button", { class: "back", onclick: close }, "← " + part.label), ...DETAIL[S.item.spot ? "spot" : S.item.places ? "places" : S.item.green ? "green" : S.item.thing ? "thing" : S.item.street !== undefined ? "street" : "point"](S.item)] : part.panel()).flat(3).filter(Boolean));
-  $("panel").classList.toggle("small", S.tab === "find" && S.home && !S.done && !S.adding && !S.item);
+  for (const id of ["panel", "drawer"]) $(id).classList.toggle("small", S.tab === "find" && S.home && !S.done && !S.adding && !S.item);
+  drawer.title($("panel").querySelector("h1")?.textContent ?? FOCUS[S.focus].label);
+  if (!S.page && bottomPanel()) for (const row of $("panel").querySelectorAll(".focus + .chips, .ways-row")) { const on = row.querySelector("[aria-pressed=true]"); if (on) row.scrollLeft = on.getBoundingClientRect().left - row.getBoundingClientRect().left - 60; }
   box.scrollTop = top ? 0 : kept;
 }
 function setPage(on, quiet) { S.page = on; if (on && S.tab === "go" && goal && !S.what) askWhatIf(); S.playing = false; if (!quiet) draw(true); }
 function setTab(tab) {
+  drawer.settle("half");
   if (S.playing) S.playing = false; S.tab = tab; S.item = null; S.done = null; S.adding = null; S.roll = null; S.head = 0; S.told = ""; ring.remove(); addPin.remove(); board.remove(); drawn("spot", []); streets.ride = shows.rides ? 1e8 : -1;
   dots(); if (tab === "go" && goal) findWay(true); else hideWay();
   if (ridesOpen() && !S.page && beats.length) lookAt(beats.map((beat) => beat.at), 16);
@@ -441,10 +446,10 @@ function dots(move) {
   // Only move the map when hardly any of it is in view.
   const shown = [...bright, ...places, ...green, ...hung].sort((a, b) => far(a.at) - far(b.at)), view = map.getBounds(); if (shown.length && shown.filter((one) => view.contains(one.at)).length < Math.min(3, shown.length)) lookAt([you.point, ...shown.slice(0, 6).map((one) => one.at)], 16.5);
 }
-$("bar").append(...Object.entries(SECTIONS).map(([id, { label, icon }]) => h("button", { "data-tab": id, onclick: () => { if (id === "find" && S.tab === "find" && !S.item && !S.adding && !S.done) S.home = !S.home; setTab(id); }, html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icon + '"/></svg>' + label })));
+$("bar").append(...Object.entries(SECTIONS).map(([id, { label, icon }]) => h("button", { "data-tab": id, onclick: () => { if (id === S.tab && drawer.isLow() && !S.page) return drawer.settle("half"); if (id === "find" && S.tab === "find" && !S.item && !S.adding && !S.done) S.home = !S.home; setTab(id); }, html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icon + '"/></svg>' + label })));
 $("me").onclick = findMe; $("as-map").onclick = () => setPage(false); $("as-page").onclick = () => setPage(true);
-$("layers").onclick = () => { const on = $("shows").hidden; $("shows").hidden = !on; $("layers").setAttribute("aria-expanded", on); };
-$("shows").append(...[["needs", "Toilets and water"], ["rain", "Rainy day"], ["habitats", "Habitats"], ["paving", "Paving"], ["spots", "Skate spots"], ["town", "Food and shops"], ["rides", "Streets I felt"], ["slopes", "Slopes and drops"], ["tall", "3D buildings"]].map(([id, label]) => h("label", {}, label, Object.assign(h("input", { type: "checkbox", id: "show-" + id, onchange: (event) => { show(id, event.target.checked); if (S.page) setPage(false); else if (id === "rain") draw(true); } }), { checked: shows[id] }))),
+$("layers").onclick = () => { const on = $("shows").hidden; if (on) drawer.settle("low"); $("shows").hidden = !on; $("layers").setAttribute("aria-expanded", on); };
+$("shows").append(...[["needs", "Toilets and water"], ["rain", "Rainy day"], ["habitats", "Habitats"], ["paving", "Paving"], ["spots", "Skate spots"], ["town", "Food and shops"], ["rides", "Streets I felt"], ["slopes", "Slopes and drops"], ["tall", "3D buildings"]].map(([id, label]) => h("label", {}, label, Object.assign(h("input", { type: "checkbox", id: "show-" + id, onchange: (event) => { show(id, event.target.checked); if (S.page) setPage(false); else if (id === "rain") draw(!bottomPanel()); } }), { checked: shows[id] }))),
   h("div", { class: "key" }, GROUND.map((one) => h("span", {}, h("i", { style: "background-image:url(" + pattern(one).toDataURL() + ")" }), one.label))));
 
 // ---------------------------------------------------------------- search: everything in one box
@@ -461,11 +466,12 @@ function search() {
   if (!q) hits = [];
   else if (at) hits = [{ name: "Go to this place", about: at[1].toFixed(5) + ", " + at[0].toFixed(5), act: () => open({ at }) }];
   else if (/goo\.gl|maps\.app/.test(q)) hits = [{ name: "This short link hides the place", about: "Open it, then copy the long address or the coordinates", act: () => {} }];
-  else hits = [...commands.filter(([name, words]) => (name.toLowerCase() + " " + words).split(" ").some((word) => word.startsWith(q))).slice(0, 2).map(([name, , act]) => ({ name, about: "", act })),
+  else hits = [...commands.filter(([name, words]) => (name.toLowerCase() + " " + words).split(" ").some((word) => word.startsWith(q))).slice(0, 2).map(([name, , act]) => ({ name, about: "", act, now: true })),
     ...things.map((one) => { const k = one.words.indexOf(q); return k < 0 ? null : [one, one.weight * (k === 0 ? 3 : one.words[k - 1] === " " ? 2 : 0.6) * (1 / (1 + far(one.at) / 1500))]; }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([one]) => one)];
   $("hits").hidden = !q; $("hits").replaceChildren(...(hits.length ? hits.map((one, n) => h("li", {}, h("button", { class: n === chosen ? "on" : "", onclick: () => take(one) }, one.name, one.about ? h("small", {}, one.about + (one.at ? ", " + distance(far(one.at)) : "")) : null))) : [h("li", { style: "padding:8px 12px" }, "Nothing found. Try a street, a food or a kind of spot.")]));
 }
-function take(one) { if (!one) return; $("hits").hidden = true; $("ask").value = ""; $("ask").blur(); one.act(); }
+function take(one) { if (!one) return; $("hits").hidden = true; $("ask").value = ""; $("ask").blur(); if (one.now) one.act(); else drawer.afterTyping(one.act); }
+$("ask-stop").onclick = () => { $("ask").value = ""; $("ask").blur(); search(); };
 $("ask").oninput = search; $("ask").onfocus = search;
 $("ask").onkeydown = (event) => { if (event.key === "Enter") take(hits[chosen]); else if (event.key === "Escape") { $("ask").value = ""; search(); } else if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); chosen = (chosen + (event.key === "ArrowDown" ? 1 : -1) + hits.length) % (hits.length || 1); [...$("hits").querySelectorAll("button")].forEach((b, n) => b.classList.toggle("on", n === chosen)); } };
 addEventListener("pointerdown", (event) => { if (!$("find").contains(event.target)) $("hits").hidden = true; if (!$("tools").contains(event.target)) { $("shows").hidden = true; $("layers").setAttribute("aria-expanded", false); } });
@@ -488,7 +494,10 @@ function under(p, exact) {
   if (one?.layer.id === "places") return { places: [town.places[one.properties.n]] }; if (one && inBuilding.has(one.properties.b)) return { places: inBuilding.get(one.properties.b) };
   const near = network.nearest(at, Math.max(8, 30 * 0.6 * 156543 / 2 ** map.getZoom() / 2)); return near ? { street: near.street, at: near.point ?? at } : exact ? { at } : null;
 }
-map.on("click", ({ point: p }) => { if (roll.isRolling()) return; if (S.adding) { S.adding.at = map.unproject(p).toArray(); addPin.setLngLat(S.adding.at); return; } open(under(p, true)); });
+// The first tap on the map while you type only puts the keyboard away.
+let wasTyping = false; for (const what of ["touchstart", "mousedown"]) map.on(what, () => { if (what === "touchstart" || !wasTyping) wasTyping = drawer.isTyping(); drawer.stopTyping(); });
+drawer.watch(map);
+map.on("click", ({ point: p }) => { if (roll.isRolling()) return; if (wasTyping) { wasTyping = false; return; } if (S.adding) { S.adding.at = map.unproject(p).toArray(); addPin.setLngLat(S.adding.at); return; } open(under(p, true)); });
 map.on("mousemove", ({ point: p }) => { if (roll.isRolling()) return; const one = under(p); streets.hovered = one?.street ?? -1; map.triggerRepaint(); map.getCanvas().style.cursor = one ? "pointer" : ""; const t = $("tip"); t.hidden = !one; if (!one) return;
   t.innerHTML = one.spot ? "<b>" + esc(one.spot.name) + "</b><br>" + esc(known.verdict(one.spot)) : one.thing ? "<b>" + esc(thingName(one.thing)) + "</b><br>" + esc(thingAbout(one.thing)) : one.green ? "<b>" + esc(greenName(one.green)) + "</b>" : one.places ? one.places.slice(0, 3).map((x) => "<b>" + esc(x.name ?? kindOf(x)) + "</b>").join("<br>") + (one.places.length > 3 ? "<br>and " + (one.places.length - 3) + " more" : "") : "<b>" + esc(network.name(one.street) ?? "Path") + "</b><br>" + esc(paves(network.fact("paving", one.street))); t.style.transform = "translate(" + Math.min(innerWidth - 230, p.x + 16) + "px," + (p.y + 18) + "px)"; });
 map.on("mouseout", () => { $("tip").hidden = true; streets.hovered = -1; });
