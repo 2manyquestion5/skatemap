@@ -29,6 +29,8 @@ jobs:
         continue-on-error: true        # without rain the site still has to go online
         env:
           KNMI_KEY: ${{ secrets.KNMI_KEY }}
+      - run: python .github/atlas.py
+        continue-on-error: true
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

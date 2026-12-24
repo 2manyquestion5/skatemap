@@ -17,6 +17,13 @@ so recording on a phone works once the site is on GitHub Pages (or another https
 
 The first app is still there as `old.html`, until the new one has done a real ride. Both use the same saved data.
 
+## The city atlas
+
+`city/` is a 3D map of all of Groningen and Santa Barbara, at https://map.opensourceoutside.org/city/. It shares your garage and rides
+with the skate guide, in the same browser. Heights and roofs are measured; windows, doors, wall colours and leaves are drawn or estimated, and
+the page says so. The weather comes with the site, four times an hour. Data: 3DBAG (tudelft3d and 3DGI, CC BY 4.0), BAG and BGT (Kadaster), AHN,
+Gemeente Groningen (CC BY 4.0), Beeldmateriaal Nederland (CC BY 4.0), U.S. Geological Survey, OpenStreetMap contributors (ODbL), Open-Meteo.com (CC BY 4.0).
+
 ## What stays private
 
 - The browser may only talk to the address the site itself is on; the page blocks everything else. There is no map company, no search service and no statistics.
