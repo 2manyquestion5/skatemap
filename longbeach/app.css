@@ -70,3 +70,28 @@ details{border-top:1px solid var(--hair);padding-top:12px}summary{font-weight:70
 .photos{display:grid;gap:10px}.photos figure{margin:0}.photos img{width:100%;max-height:230px;object-fit:cover;border-radius:12px;display:block;background:var(--wash)}.photos figcaption{font-size:11.5px;color:var(--soft);line-height:1.4;padding-top:4px}.photos figcaption b{color:var(--ink)}.link{text-decoration:underline;text-underline-offset:2px;color:inherit;min-height:24px}
 #strip .names>.more{flex:none;color:var(--soft)}
 @media(pointer:coarse){.chip{min-height:44px;min-width:44px}#bar button,#bar input{min-height:44px;min-width:44px}.item{min-height:46px}.off{min-height:44px}.link{min-height:44px;padding:0 6px}}
+
+/* + Add: three choices on top, then the rest */
+.pick{border:0!important;background:var(--wash);border-radius:12px;padding:3px 8px 3px 12px}.picks{display:grid;gap:8px}.picks .quiet{background:var(--blue);color:#fff}.picks .quiet:hover{background:#1618d6}.pick .names{grid-column:1/-1;font-style:normal;font-weight:750;font-size:12.5px;color:var(--blue)}.why{font-weight:560}.item small+.why{color:var(--ink)}.head{display:flex;justify-content:space-between;align-items:center;gap:10px}.head .chip{flex:none}
+.ready{position:sticky;bottom:-18px;margin:0 -16px -18px;padding:10px 16px 14px;background:#fff;border-top:1px solid var(--hair);display:flex;align-items:center;justify-content:space-between;gap:12px}.six.large button{font-size:15px;min-height:84px;background:var(--wash)}.six.large{gap:8px;margin:0}.six.large svg{width:32px;height:32px}#rideadd{color:#fff}
+@media(max-width:640px){.six.large{grid-template-columns:repeat(3,1fr)}}
+
+/* the time: in the search bar, and a low panel under it */
+#time{height:42px;padding:0 8px;border-radius:9px;font-weight:650;white-space:nowrap}#time:hover{background:var(--wash)}#time[aria-expanded=true]{background:var(--wash)}#sky{flex:none}
+#find.away{background:var(--blue);color:#fff}#find.away #ask::placeholder,#find.away #sky span{color:#dfe0ff}#find.away #ask:focus,#find.away button:hover,#find.away #time[aria-expanded=true]{background:#ffffff26}#find.away #more i{background:#fff}#find.away #sky span{display:none}
+#when{padding:6px 16px 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-y:auto}#when .head{display:flex;justify-content:space-between;align-items:center;gap:6px}#when .off{width:40px;margin-right:-10px;flex:none}
+.parts{display:flex;align-items:baseline;gap:6px;font-weight:800;font-stretch:104%;font-size:20px;letter-spacing:-.015em;white-space:nowrap}.parts i{font-style:normal;color:#aab0bc}.parts button{padding:5px 0;border-bottom:3px solid var(--hair);line-height:1.1}.parts button:hover{border-color:#aab0bc}.parts button[aria-pressed=true]{border-color:var(--blue)}.parts.years button:not([aria-pressed=true]){color:#8d94a1}
+input.line{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}input.line::-webkit-slider-runnable-track{height:22px;border-radius:11px;background:var(--way);box-shadow:inset 0 0 0 1px #0002}input.line::-moz-range-track{height:22px;border-radius:11px;background:var(--way);box-shadow:inset 0 0 0 1px #0002}input.line::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-4px;border-radius:50%;background:#fff;border:4px solid var(--ink);box-shadow:0 1px 4px #0006}input.line::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--ink);box-shadow:0 1px 4px #0006}
+.ends{display:flex;justify-content:space-between;margin-top:-10px}#when .foot:not(:has(>:not([hidden]))){display:none}
+.month{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}.month button{height:40px;text-align:center;font-size:22px;border-radius:9px}.month button:hover,.days button:hover{background:var(--wash)}.days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.days button{height:38px;min-width:0!important;border-radius:9px;text-align:center;font-weight:600}.days .today{box-shadow:inset 0 0 0 2px var(--hair)}.days button[aria-pressed=true]{background:var(--blue);color:#fff}
+body.past #strip,body.past #near,body.past #told{display:none!important}
+@media(max-width:640px){#when{padding-top:12px;max-height:60dvh}#time{padding:0 4px}#sky{padding:0 4px}}
+
+/* four views: a look and a shape */
+.views{grid-template-columns:1fr 1fr!important}.view.shape{min-height:44px;background:var(--wash);font-weight:750;align-content:center;padding:4px}.view.shape[aria-pressed=true]{background:var(--ink)}
+#shape{font-weight:800;font-stretch:110%;font-size:16px;text-align:center}#shape.busy{opacity:.55}.simple #shape{background:var(--blue)!important;color:#fff}
+
+/* a place: links on top, then what is known */
+a.chip{color:inherit;text-decoration:none}.rest{display:contents}.know{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:12px;border-radius:12px;background:var(--wash)}.know .chip{background:#fff}.know small{grid-column:1/-1}
+#find:has(#back:not([hidden])) #sky span{display:none}
+#when.mini .chip{white-space:nowrap;flex:none}#when.mini{display:flex;align-items:center;justify-content:space-between;padding:10px 16px}#bar:has(#page:not([hidden])) #when.mini{display:none}

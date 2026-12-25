@@ -47,6 +47,8 @@ let floor = () => 0, bounds = [-2000, -2000, 2000, 2000]; const NEAREST = 14, FU
 let lifted = null; export const lift = (y) => { lifted = y ?? null; };   // flying along over a bridge
 export function setFloor(action, box) { floor = action; bounds = box; }
 const hold = (one) => { one.x = clamp(one.x, bounds[0], bounds[2]); one.z = clamp(one.z, bounds[1], bounds[3]); one.far = clamp(one.far, NEAREST, FURTHEST); one.tilt = clamp(one.tilt, 0.12, 1.55); };
+// In 2D you always look straight down. Back in 3D the camera leans as it did before.
+let above = null; export function fromAbove(yes) { if (yes === (above !== null)) return; if (yes) above = goal.tilt; else { goal.tilt = above; above = null; } redraw(); }
 let flying = null, base = 0;
 export function place() {
   const wanted = uniforms.uChart.value > 0.3 ? 0 : lifted ?? floor(eye.x, eye.z); base = Math.abs(wanted - base) > 30 ? wanted : mix(base, wanted, 0.2);
@@ -56,13 +58,13 @@ export function place() {
 }
 onFrame((gone) => {
   if (flying) return true;
-  const part = calm ? 1 : 1 - Math.exp(-gone * 11); let off = 0;
+  if (above !== null) goal.tilt = 1.55; const part = calm ? 1 : 1 - Math.exp(-gone * 11); let off = 0;
   for (const key in eye) { const d = goal[key] - eye[key]; eye[key] += d * part; off += Math.abs(d) / (key === "far" ? eye.far : key === "x" || key === "z" ? eye.far : 1); }
   place(); return off > 0.0004;
 });
 // To another place in one curve: further away in the middle, so that you see where you go.
 export async function fly(to, seconds = 1.7) {
-  const from = { ...eye }, end = { ...goal, ...to }; if (!Object.values(end).every(Number.isFinite)) return; hold(end); end.turn = from.turn + ((((end.turn - from.turn) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  const from = { ...eye }, end = { ...goal, ...to, ...(above !== null ? { tilt: 1.55 } : {}) }; if (!Object.values(end).every(Number.isFinite)) return; hold(end); end.turn = from.turn + ((((end.turn - from.turn) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
   const way = Math.hypot(end.x - from.x, end.z - from.z), high = Math.max(from.far, end.far, Math.min(way * 0.9, 5000)), me = {}; flying = me; Object.assign(goal, end);
   await move(seconds, (t) => {
     if (flying !== me) return;

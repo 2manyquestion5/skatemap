@@ -33,8 +33,10 @@ let above = null, leveled = null; export const setAbove = (action, along) => { a
 
 // ---------------------------------------------------------------- one way to change three's own materials, so that light, shadow and fog keep working
 
-const NAMES = "uniform float uPick, uTime, uNight, uPhoto, uLeaves, uDim, uWalls; uniform vec3 uEye;\n";
-Object.assign(uniforms, { uLeaves: { value: 0 }, uWalls: { value: 1 } });
+const NAMES = "uniform float uPick, uTime, uNight, uPhoto, uLeaves, uDim, uWalls, uYear, uSoft; uniform vec3 uEye;\nfloat grown(float y) { return y < 1. || uYear > 9000. ? 1. : clamp((uYear + 1. - y) / uSoft, 0., 1.); }\nfloat fresh(float y) { return y < 1. || uYear > 9000. ? 0. : clamp(1. - (uYear + 1. - y) / 11., 0., 1.); }\nfloat unsaid(float y) { return y < 1. && uYear < 9000. ? 1. : 0.; }\n";
+Object.assign(uniforms, { uLeaves: { value: 0 }, uWalls: { value: 1 }, uSoft: { value: 0.001 } });
+// The year a building was built, or 0 when nobody knows. The lists have 9999 and years like 1005 for that.
+const LAST = +index.made.slice(0, 4) + 1; export const builtIn = (y) => (y >= 1200 && y <= LAST ? y : 0);
 export function dress(mesh, about, more = {}) {
   const link = (dark) => (shader) => {
     Object.assign(shader.uniforms, uniforms, about.uniforms);
@@ -60,8 +62,8 @@ const WALLS = NL ? [[1850, ["#8a5a45", "#a3806a", "#d8cfbf", "#7a4a3a"]], [1920,
 export function wallOf(year, n, use) { if (use === "industry" || use === "sport") return hex(["#a9adb0", "#b9bab4", "#8f979d"][Math.floor(chance(n) * 3)]); const list = WALLS.find(([to]) => (year || 1960) <= to)[1]; return hex(list[Math.floor(chance(n + 0.3) * list.length)]); }
 const ROOF = NL ? ["#8a5a48", "#6f6b69", "#7a7674", "#94634c"] : ["#b56a4c", "#c9bfae", "#a9a296", "#b8755a"];
 const HOUSE = {
-  key: "house", head: "varying vec3 vRoof, vWalls, vAt; varying vec4 vWall; varying float vTop, vNumber, vUse, vMark; uniform float uSlot, uAirOn; uniform sampler2D uAir, uWide; uniform vec4 uAirAt, uWideAt;\n",
-  vertex: "attribute vec4 aWall; attribute float aNumber, aRoof; attribute vec3 aTone, aBrick; attribute float aUse, aMark; uniform vec3 uTile; uniform float uGrow; vec3 place() { vRoof = aTone; vWalls = aBrick; vWall = aWall; vTop = aRoof; vNumber = aNumber; vUse = aUse; vMark = aMark; vec3 p = position + uTile; vAt = p; p.y -= (1. - uGrow) * max(aWall.y, 0.); return p; }\n",
+  key: "house", head: "varying vec3 vRoof, vWalls, vAt; varying vec4 vWall; varying float vTop, vNumber, vUse, vMark, vFresh, vUnsaid; uniform float uSlot, uAirOn; uniform sampler2D uAir, uWide; uniform vec4 uAirAt, uWideAt;\n",
+  vertex: "attribute vec4 aWall; attribute float aNumber, aRoof; attribute vec3 aTone, aBrick; attribute float aUse, aMark, aYear; uniform vec3 uTile; uniform float uGrow; vec3 place() { float up = uGrow * grown(aYear); vFresh = fresh(aYear); vUnsaid = unsaid(aYear); vRoof = aTone; vWalls = aBrick; vWall = aWall; vTop = aRoof; vNumber = aNumber; vUse = aUse; vMark = aMark; vec3 p = position + uTile; vAt = p; p.y -= (1. - up) * max(aWall.y, 0.); return up > 0. ? p : vec3(0., -999., 0.); }\n",
   fragment: `float box(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 s = smoothstep(a - w, a + w, p) * (1. - smoothstep(b - w, b + w, p)); return s.x * s.y; }
   float grain(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
   vec3 walls(vec3 c, float away) {
@@ -77,21 +79,21 @@ const HOUSE = {
     if (here) { float d = box(p, vec2(wide * .5 - .55, .0), vec2(wide * .5 + .55, min(tall - .3, 2.3)), w); return mix(c, mix(vec3(.12, .2, .17), vec3(.35, .13, .1), grain(vec2(vNumber, 3.))), d * show); }
     float frame = box(p, a - .09, b + .09, w), pane = box(p, a, b, w); c = mix(c, vec3(.9, .88, .83), frame * show * .9); return mix(c, glass, pane * show);
   }\n`,
-  colour: "float away = distance(vAt, uEye); vec3 c = vTop > .5 ? vRoof : vWalls; if (vTop > .5 && uPhoto * uAirOn > .5) { vec2 q = (vAt.xz - uAirAt.xy) / uAirAt.zw, e = abs(q - .5); c = max(e.x, e.y) < .5 || uWideAt.z < 1. ? texture2D(uAir, q).rgb : texture2D(uWide, (vAt.xz - uWideAt.xy) / uWideAt.zw).rgb; } if (vTop < .5) { c = mix(c, vec3(dot(c, vec3(.3, .5, .2))), .22); if (uWalls > .5) c = walls(c, away); c *= mix(.74, 1., smoothstep(-.5, 5., vWall.y)); } c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * .75 + .2, uDim * .8); c = mix(c, vec3(1., .35, .22), step(.5, vMark) * .75); diffuseColor.rgb = c;", id: "vNumber",
+  colour: "float away = distance(vAt, uEye); vec3 c = vTop > .5 ? vRoof : vWalls; if (vTop > .5 && uPhoto * uAirOn > .5) { vec2 q = (vAt.xz - uAirAt.xy) / uAirAt.zw, e = abs(q - .5); c = max(e.x, e.y) < .5 || uWideAt.z < 1. ? texture2D(uAir, q).rgb : texture2D(uWide, (vAt.xz - uWideAt.xy) / uWideAt.zw).rgb; } if (vTop < .5) { c = mix(c, vec3(dot(c, vec3(.3, .5, .2))), .22); if (uWalls > .5) c = walls(c, away); c *= mix(.74, 1., smoothstep(-.5, 5., vWall.y)); } c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * .75 + .2, uDim * .8); c = mix(c, vec3(.78, .28, .08), vFresh * .75); c = mix(c, vec3(.74, .75, .77), vUnsaid * .8); c = mix(c, vec3(1., .35, .22), step(.5, vMark) * .75); diffuseColor.rgb = c;", id: "vNumber",
 };
 const linear = (v) => { v /= 255; return Math.round(255 * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); };
 const farAir = { uAir: { value: null }, uAirOn: { value: 0 }, uAirAt: { value: new T.Vector4() } }, airOf = (one) => ({ uAir: { value: one.air ?? nothing }, uAirOn: { value: one.air ? 1 : 0 }, uAirAt: { value: new T.Vector4(one.x, one.z, SIDE, SIDE) }, uWide: farAir.uAir, uWideAt: farAir.uAirAt });          // a roof over the edge of its square takes the wide photo there
 const nothing = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); nothing.needsUpdate = true; farAir.uAir.value = nothing;
 function houseMesh(one, made) {
   const { mesh, data } = made, count = mesh.house.length; if (!count) return null;
-  const tone = new Uint8Array(count * 3), brick = new Uint8Array(count * 3), use = new Uint8Array(count), number = new Float32Array(count), colours = new Map();
+  const tone = new Uint8Array(count * 3), brick = new Uint8Array(count * 3), use = new Uint8Array(count), number = new Float32Array(count), built = new Uint16Array(count), colours = new Map();
   for (let k = 0; k < count; k++) {
     const n = mesh.house[k]; let own = colours.get(n);
     if (!own) { const has = data.roof[n * 3] + data.roof[n * 3 + 1] + data.roof[n * 3 + 2] > 30, r = has ? [0, 1, 2].map((q) => Math.min(214, data.roof[n * 3 + q] * 0.98 + 4)) : hex(ROOF[Math.floor(chance(n + 0.7) * ROOF.length)]); const use1 = index.uses[data.use[n]], old = use1 === "meeting" && data.year[n] && data.year[n] < 1900 && data.high[n] > 90; own = [r.map(linear), wallOf(data.year[n], n + one.i * 31 + one.j * 17, use1).map(linear), old ? index.uses.indexOf("church") : data.use[n]]; colours.set(n, own); }
-    tone.set(own[0], k * 3); brick.set(own[1], k * 3); use[k] = own[2]; number[k] = n;
+    tone.set(own[0], k * 3); brick.set(own[1], k * 3); use[k] = own[2]; number[k] = n; built[k] = builtIn(data.year[n]);
   }
   const shape = new T.BufferGeometry(), ways = new T.InterleavedBuffer(mesh.way, 4); shape.setAttribute("position", new T.BufferAttribute(mesh.spot, 3)); shape.setAttribute("normal", new T.InterleavedBufferAttribute(ways, 3, 0, true)); shape.setAttribute("aRoof", new T.InterleavedBufferAttribute(ways, 1, 3, true));
-  shape.setAttribute("aWall", new T.BufferAttribute(mesh.wall, 4)); shape.setAttribute("aTone", new T.BufferAttribute(tone, 3, true)); shape.setAttribute("aBrick", new T.BufferAttribute(brick, 3, true)); shape.setAttribute("aUse", new T.BufferAttribute(use, 1)); shape.setAttribute("aNumber", new T.BufferAttribute(number, 1)); shape.setAttribute("aMark", new T.BufferAttribute(new Uint8Array(count), 1));
+  shape.setAttribute("aWall", new T.BufferAttribute(mesh.wall, 4)); shape.setAttribute("aTone", new T.BufferAttribute(tone, 3, true)); shape.setAttribute("aBrick", new T.BufferAttribute(brick, 3, true)); shape.setAttribute("aUse", new T.BufferAttribute(use, 1)); shape.setAttribute("aNumber", new T.BufferAttribute(number, 1)); shape.setAttribute("aMark", new T.BufferAttribute(new Uint8Array(count), 1)); shape.setAttribute("aYear", new T.BufferAttribute(built, 1));
   shape.boundingSphere = ball(one.cx, floor(one.cx, one.cz) + 15, one.cz, 430); const own = { uTile: { value: new T.Vector3(one.cx, 0, one.cz) }, uSlot: { value: 100 + one.slot }, uGrow: { value: 0 }, ...airOf(one) }, out = dress(new T.Mesh(shape), { ...HOUSE, uniforms: own }); out.castShadow = out.receiveShadow = true; out.own = own; return out;
 }
 // From far away: one box for each building, in blocks of two kilometres.
@@ -104,14 +106,19 @@ function houseMesh(one, made) {
     const [i, j] = key.split("_").map(Number), at = new Float32Array(list.length * 4), size = new Float32Array(list.length * 4), tone = new Uint8Array(list.length * 3); list.forEach((k, q) => { const [x, z, long, wide, turn, foot, high] = far.box.subarray(k * 7, k * 7 + 7); at.set([x, foot, z, turn], q * 4); size.set([long, high, wide, 0], q * 4); const has = far.roof[k * 3] + far.roof[k * 3 + 1] + far.roof[k * 3 + 2] > 30; tone.set((has ? [...far.roof.subarray(k * 3, k * 3 + 3)].map((v) => Math.min(214, v * 0.98 + 4)) : hex(ROOF[Math.floor(chance(k) * ROOF.length)])).map(linear), q * 3); });
     const shape = new T.InstancedBufferGeometry(); shape.setIndex(plain.index); shape.setAttribute("position", plain.attributes.position); shape.setAttribute("normal", plain.attributes.normal); shape.instanceCount = list.length; shape.setAttribute("aAt", new T.InstancedBufferAttribute(at, 4)); shape.setAttribute("aSize", new T.InstancedBufferAttribute(size, 4)); shape.setAttribute("aTone", new T.InstancedBufferAttribute(tone, 3, true));
     shape.boundingSphere = ball((i + 0.5) * SIDE, floor((i + 0.5) * SIDE, (j + 0.5) * SIDE), (j + 0.5) * SIDE, 450);
-    const mesh = dress(new T.Mesh(shape), { key: "far", uniforms: farAir, head: "varying vec3 vTone; varying vec2 vPlace; varying float vUp, vLid; uniform sampler2D uAir; uniform float uAirOn; uniform vec4 uAirAt;\n", normal: "vec3(normal.x * cos(aAt.w) + normal.z * sin(aAt.w), normal.y, normal.z * cos(aAt.w) - normal.x * sin(aAt.w))", vertex: "attribute vec4 aAt, aSize; attribute vec3 aTone; vec3 place() { vec3 p = position * aSize.xyz; vTone = normal.y > .5 ? aTone : " + (NL ? "vec3(.33, .21, .15)" : "vec3(.72, .64, .5)") + "; vUp = position.y; vLid = normal.y; vPlace = vec2(aAt.x + p.x * cos(aAt.w) + p.z * sin(aAt.w), aAt.z + p.z * cos(aAt.w) - p.x * sin(aAt.w)); return vec3(aAt.x + p.x * cos(aAt.w) + p.z * sin(aAt.w), aAt.y + p.y - (1. - position.y) * 2., aAt.z + p.z * cos(aAt.w) - p.x * sin(aAt.w)); }\n", colour: "vec3 c = vTone; if (uPhoto * uAirOn > .5) c = texture2D(uAir, (vPlace - uAirAt.xy) / uAirAt.zw).rgb * (vLid > .5 ? 1. : .8); diffuseColor.rgb = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * .75 + .2, uDim * .8);" }); mesh.receiveShadow = true; mesh.castShadow = false; parts.far.add(mesh); parts.farBoxes.set(key, mesh);
+    const mesh = dress(new T.Mesh(shape), { key: "far", uniforms: farAir, head: "varying vec3 vTone; varying vec2 vPlace; varying float vUp, vLid, vFresh, vUnsaid; uniform sampler2D uAir; uniform float uAirOn; uniform vec4 uAirAt;\n", normal: "vec3(normal.x * cos(aAt.w) + normal.z * sin(aAt.w), normal.y, normal.z * cos(aAt.w) - normal.x * sin(aAt.w))", vertex: "attribute vec4 aAt, aSize; attribute vec3 aTone; vec3 place() { float up = grown(aSize.w); vFresh = fresh(aSize.w); vUnsaid = unsaid(aSize.w); if (up <= 0.) return vec3(0., -999., 0.); vec3 p = position * aSize.xyz; p.y *= up; vTone = normal.y > .5 ? aTone : " + (NL ? "vec3(.33, .21, .15)" : "vec3(.72, .64, .5)") + "; vUp = position.y; vLid = normal.y; vPlace = vec2(aAt.x + p.x * cos(aAt.w) + p.z * sin(aAt.w), aAt.z + p.z * cos(aAt.w) - p.x * sin(aAt.w)); return vec3(aAt.x + p.x * cos(aAt.w) + p.z * sin(aAt.w), aAt.y + p.y - (1. - position.y) * 2., aAt.z + p.z * cos(aAt.w) - p.x * sin(aAt.w)); }\n", colour: "vec3 c = vTone; if (uPhoto * uAirOn > .5) c = texture2D(uAir, (vPlace - uAirAt.xy) / uAirAt.zw).rgb * (vLid > .5 ? 1. : .8); c = mix(c, vec3(.78, .28, .08), vFresh * .75); c = mix(c, vec3(.74, .75, .77), vUnsaid * .8); diffuseColor.rgb = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * .75 + .2, uDim * .8);" }); mesh.receiveShadow = true; mesh.castShadow = false; mesh.list = list; parts.far.add(mesh); parts.farBoxes.set(key, mesh);
   }
 }
+
+// The years. The boxes far away get theirs when you ask for it; the houses close by have it already.
+let past = false; export async function loadYears() { const got = await need("years.bin").then(unpack); for (const mesh of parts.farBoxes.values()) { const size = mesh.geometry.attributes.aSize; mesh.list.forEach((k, q) => { size.array[q * 4 + 3] = got.year[k]; }); size.needsUpdate = true; } redraw(3); return got; }
+// Null is today. With soft the buildings rise while it plays. A photo and coloured streets are from now, so they go away.
+export function showYear(y, soft = false) { past = y !== null; uniforms.uYear.value = y ?? 9999; uniforms.uSoft.value = soft ? 5 : 0.001; uniforms.uPhoto.value = photo && !past ? 1 : 0; parts.over.visible = !past; redraw(3); }
 
 // ---------------------------------------------------------------- the ground
 
 const loader = new T.ImageBitmapLoader(); loader.setOptions({ imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" });
-async function picture(name, numbers) { const one = new T.Texture(await loader.loadAsync(ROOT + name)); one.flipY = false; if (numbers) { one.format = T.RedFormat; one.minFilter = one.magFilter = T.NearestFilter; one.generateMipmaps = false; } else { one.colorSpace = T.SRGBColorSpace; one.anisotropy = Math.min(small ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); } one.needsUpdate = true; return one; }
+export async function picture(name, numbers) { const one = new T.Texture(await loader.loadAsync(ROOT + name)); one.flipY = false; if (numbers) { one.format = T.RedFormat; one.minFilter = one.magFilter = T.NearestFilter; one.generateMipmaps = false; } else { one.colorSpace = T.SRGBColorSpace; one.anisotropy = Math.min(small ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); } one.needsUpdate = true; return one; }
 const KIND = Object.fromEntries(index.kinds.map((name, n) => [name, n]));
 const LAND = {
   key: "land", head: "varying vec3 vAt;\n", vertex: "vec3 place() { vAt = position; return position; }\n", normal: "normal",
@@ -206,9 +213,8 @@ async function wake(one) {
 }
 function sleep(one) { for (const mesh of [one.house, one.land, ...(one.trees ?? [])]) { mesh?.own?.uKind?.value !== nothing && mesh?.own?.uKind?.value?.dispose?.(); mesh?.own?.uFall?.value !== nothing && mesh?.own?.uFall?.value?.dispose?.(); drop(mesh); } for (const mesh of one.lamps ?? []) drop(mesh); free.push(one.slot); slots.delete(one.slot); Object.assign(one, { state: "far", data: null, house: null, land: null, trees: null, lamps: null, fall: null, slot: -1 }); one.air?.dispose(); one.air = null; one.far.visible = true; const box = parts.farBoxes.get(one.name); if (box) box.visible = true; redraw(3); }
 // The simple map: everything that is drawn goes away, and nothing big is loaded any more.
-export function setPlain(yes) { flat = yes; for (const name of ["houses", "land", "trees", "glow", "far"]) parts[name].visible = !yes; if (beyond) beyond.visible = !yes; if (!yes) parts.trees.visible = !photo; if (yes) for (const one of [...squares.values()]) if (one.state === "near") sleep(one); stirred(); if (!yes) look(); redraw(4); }
-export const squaresNear = (reach) => [...squares.values()].map((one) => [away(one), one]).filter(([d, one]) => d < Math.max(reach, eye.far * 0.75) && !one.lost).sort((a, b) => a[0] - b[0]).slice(0, small ? 9 : 24).map(([, one]) => one);
-export async function wakeFlat(one) { const got = await shape("t/" + one.name + ".bin", "flat"); if (!flat || one.state !== "far") return null; one.data = got.square; const { spot } = got.mesh; for (let k = 0; k < spot.length; k += 2) { spot[k] += one.cx; spot[k + 1] += one.cz; } if (marked?.name === one.name) mark(marked.name, marked.n); return spot; }
+export function setPlain(yes) { flat = yes; for (const name of ["houses", "land", "trees", "glow", "far"]) parts[name].visible = !yes; if (beyond) beyond.visible = !yes; if (yes) for (const one of [...squares.values()]) if (one.state === "near") sleep(one); stirred(); if (!yes) look(); redraw(4); }
+export async function wakeFlat(one) { const got = await shape("t/" + one.name + ".bin", "flat"); if (!flat || one.state !== "far") return null; one.data = got.square; const { spot, house } = got.mesh; for (let k = 0; k < spot.length; k += 2) { spot[k] += one.cx; spot[k + 1] += one.cz; } if (marked?.name === one.name) mark(marked.name, marked.n); return { spot, year: Uint16Array.from(house, (n) => builtIn(one.data.year[n])) }; }
 export const forgetFlat = (name) => { const one = squares.get(name); if (one?.state === "far") one.data = null; };
 function look() {
   if (flat) return;
@@ -222,10 +228,12 @@ setInterval(() => { if (document.visibilityState === "visible") look(); }, 180);
 let photo = false; const airFor = (one) => picture("a/" + one.name + ".webp").catch(() => null);
 const showAir = (one) => { for (const own of [one.house?.own, one.land?.own]) if (own) { own.uAir.value = one.air ?? nothing; own.uAirOn.value = one.air ? 1 : 0; } redraw(3); };
 export const inPhoto = () => photo;
+// The whole city from above, 8 metres a dot. 2D and 3D share it.
+export async function wideAir() { if (!farAir.uAirOn.value) { const map = await picture("air.webp"); farAir.uAir.value = map; farAir.uAirAt.value.set(BOX[0], BOX[1], map.image.width * 8, map.image.height * 8); farAir.uAirOn.value = 1; } return { map: farAir.uAir.value, at: farAir.uAirAt.value }; }
 export async function setPhoto(on) {
-  photo = on; if (!on) { uniforms.uPhoto.value = 0; parts.trees.visible = true; for (const one of slots.values()) if (one.air) { const old = one.air; one.air = null; showAir(one); old.dispose(); } return redraw(3); }
-  if (!farAir.uAirOn.value) { const map = await picture("air.webp"); farAir.uAir.value = map; farAir.uAirAt.value.set(BOX[0], BOX[1], map.image.width * 8, map.image.height * 8); farAir.uAirOn.value = 1; } if (!photo) return;
-  uniforms.uPhoto.value = 1; parts.trees.visible = false; redraw(3);
+  photo = on; if (!on) { uniforms.uPhoto.value = 0; for (const one of slots.values()) if (one.air) { const old = one.air; one.air = null; showAir(one); old.dispose(); } return redraw(3); }
+  await wideAir(); if (!photo) return;
+  uniforms.uPhoto.value = past ? 0 : 1; redraw(3);
   await Promise.all([...slots.values()].map(async (one) => { if (one.air) return; const map = await airFor(one); if (!photo || one.state !== "near") return map?.dispose(); one.air = map; showAir(one); }));
 }
 

@@ -2,6 +2,7 @@
 // company says it is, corrects that. So between two answers its place is estimated. No screen in here.
 import { ROOT, toMap, inside } from "./world.js";
 import { headOf } from "./transit.js";
+import { when } from "./clock.js";
 
 const OFF = 120, OLD = 600, EDGE = [120, 60];      // metres from its line before we no longer believe it is on it; seconds after which a place says nothing; seconds that a bus stands at its first and last stop
 let raw = null, asked = null; export const timetable = () => (asked ??= fetch(ROOT + "pack/transit.json").then((r) => { if (!r.ok) throw new Error("no timetable"); return r.json(); }).then((got) => (raw = got)).catch((error) => { asked = null; throw error; }));
@@ -40,6 +41,9 @@ export function hearPlaces(list) {
   said.loose = list.filter((one) => !one.trip?.length); for (const one of list) for (const [p, n] of one.trip ?? []) { const id = p + "/" + n, old = said.places.get(id); if (!old || one.when > old.when) said.places.set(id, one); }
 }
 export function hearLate(got) { said.late = new Map(got.list.map(([p, n, s]) => [p + "/" + n, s])); said.gone = new Set((got.gone ?? []).map(([p, n]) => p + "/" + n)); said.lateAt = Date.now() / 1000; look = 0; }
+
+// At another moment nothing that was said counts any more.
+export function forget() { said.places.clear(); said.loose = []; said.late.clear(); said.gone.clear(); said.lateAt = 0; riding.clear(); look = 0; }
 
 // ---------------------------------------------------------------- which buses ride now
 
@@ -83,7 +87,8 @@ export const nextStops = (one, clock) => (one.rows ? one.rows.map((row, k) => [r
 // The next buses at a stop by the timetable, for when nobody can tell it live. The stop is found by its name and place.
 export async function dueAt(name, at, clock) {
   await timetable(); const [x, z] = toMap(...at), here = new Set(raw.stops.map((one, k) => [one, k]).filter(([one]) => { if (one[0] !== name) return false; const [a, b] = toMap(one[1], one[2]); return Math.hypot(a - x, b - z) < 60; }).map(([, k]) => k)), out = [];
-  for (const [day, shift] of [[clock.day, 0], [clock.before, 86400]]) { const bit = raw.days.indexOf(day); if (bit < 0) continue; raw.patterns.forEach((one, p) => { if (raw.lines[one.l][1] !== "bus") return; one.s.forEach((stop, k) => { if (!here.has(stop) || k === one.s.length - 1 || one.no?.includes(k)) return; for (let q = 0; q < one.t.length; q += 3) { if (!((raw.runs[one.t[q]] / 2 ** bit) & 1) || !shift && said.gone.has(p + "/" + q / 3)) continue; let t = one.t[q + 1] - shift; const times = raw.profiles[one.t[q + 2]]; for (let i = 0; i < k * 2; i++) t += times[i]; const s = t - clock.seconds; if (s > -30 && s < 7200) out.push({ line: raw.lines[one.l][0], to: headOf({ head: one.h, name: raw.lines[one.l][0] }), when: Date.now() / 1000 + s }); } }); }); }
+  for (const [day, shift] of [[clock.day, 0], [clock.before, 86400]]) { const bit = raw.days.indexOf(day); if (bit < 0) continue; raw.patterns.forEach((one, p) => { if (raw.lines[one.l][1] !== "bus") return; one.s.forEach((stop, k) => { if (!here.has(stop) || k === one.s.length - 1 || one.no?.includes(k)) return; for (let q = 0; q < one.t.length; q += 3) { if (!((raw.runs[one.t[q]] / 2 ** bit) & 1) || !shift && said.gone.has(p + "/" + q / 3)) continue; let t = one.t[q + 1] - shift; const times = raw.profiles[one.t[q + 2]]; for (let i = 0; i < k * 2; i++) t += times[i]; const s = t - clock.seconds; if (s > -30 && s < 7200) out.push({ line: raw.lines[one.l][0], to: headOf({ head: one.h, name: raw.lines[one.l][0] }), when: when() / 1000 + s }); } }); }); }
   return out.sort((a, b) => a.when - b.when).slice(0, 8);
 }
+export const covers = (day) => (raw ? raw.days.includes(day) : null);
 export const lineOf = (one) => one.way?.line.map(([x, z]) => [x, z]) ?? null;

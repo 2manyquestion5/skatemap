@@ -25,8 +25,8 @@ function build(s) {
 }
 // For the simple map: only the shape on the ground.
 function flat(s) {
-  const spot = []; for (let n = 0; n < s.houses; n++) { const rings = []; for (let r = s.first[n]; r < s.first[n + 1]; r++) { const ring = []; for (let k = s.ring[r]; k < s.ring[r + 1]; k++) ring.push(new Vector2(s.point[k * 2] / 100, s.point[k * 2 + 1] / 100)); if (ring.length > 2) rings.push(ring); } if (!rings.length) continue; const all = rings.flat(); let cut = []; try { cut = ShapeUtils.triangulateShape(rings[0], rings.slice(1)); } catch { continue; } for (const three of cut) for (const k of three) spot.push(all[k].x, all[k].y); }
-  return { spot: new Float32Array(spot), way: new Int8Array(0), wall: new Float32Array(0), house: new Uint16Array(0) };
+  const spot = [], house = []; for (let n = 0; n < s.houses; n++) { const rings = []; for (let r = s.first[n]; r < s.first[n + 1]; r++) { const ring = []; for (let k = s.ring[r]; k < s.ring[r + 1]; k++) ring.push(new Vector2(s.point[k * 2] / 100, s.point[k * 2 + 1] / 100)); if (ring.length > 2) rings.push(ring); } if (!rings.length) continue; const all = rings.flat(); let cut = []; try { cut = ShapeUtils.triangulateShape(rings[0], rings.slice(1)); } catch { continue; } for (const three of cut) for (const k of three) { spot.push(all[k].x, all[k].y); house.push(n); } }
+  return { spot: new Float32Array(spot), way: new Int8Array(0), wall: new Float32Array(0), house: new Uint16Array(house) };
 }
 // The real roofs come as triangles already.
 function real(s) {
