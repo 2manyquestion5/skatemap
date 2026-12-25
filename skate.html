@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skatemap</title>
+<!-- The page may only talk to its own address. The browser itself blocks everything else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1c1f27">
+<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="message" role="status" hidden></div>
+
+<main id="page" hidden></main>
+<div id="drawer" class="small"><button id="grip" aria-controls="panel" aria-expanded="true" aria-label="Open or close"><i></i><span id="grip-name"></span></button><aside id="panel" class="small" aria-live="polite">Loading the city</aside></div>
+<div id="find"><input id="ask" autocomplete="off" spellcheck="false" aria-label="Search" placeholder="Search anything, or paste a location"><button id="ask-stop" aria-label="Stop searching">×</button><ul id="hits" hidden></ul></div>
+<div id="tools">
+  <button id="me" aria-label="Where am I?" title="Where am I?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 0 .01 0M12 2v4M12 18v4M2 12h4M18 12h4M12 11a1 1 0 1 0 .01 0"/></svg></button>
+  <div class="two"><button id="as-map" aria-pressed="true">Map</button><button id="as-page" aria-pressed="false">Page</button></div>
+  <button id="layers" aria-expanded="false" aria-label="On the map" title="On the map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 5l-9 5l-9-5zM3 14l9 5l9-5"/></svg><span>On the map</span></button>
+  <div id="shows" hidden></div>
+</div>
+<nav id="bar"></nav>
+<div id="tip" hidden></div>
+
+<section id="roll" aria-label="Your ride" hidden></section>
+<section id="sheet" role="dialog" aria-label="skatemap" tabindex="-1" hidden></section>
+<button id="pocket" aria-label="Your ride is being recorded. Hold to open" hidden></button>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script type="module" src="js/guide/main.js"></script>
+</body>
+</html>

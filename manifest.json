@@ -1,7 +1,8 @@
 {
+  "id": "/",
   "name": "skatemap",
   "short_name": "skatemap",
-  "start_url": "./",
+  "start_url": "./skate.html",
   "display": "standalone",
   "background_color": "#1c1f27",
   "theme_color": "#1c1f27"

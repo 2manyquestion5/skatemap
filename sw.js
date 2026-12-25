@@ -1,7 +1,7 @@
 // Lets the app start without internet: it keeps a copy of the app's own files. The newest version
 // is always tried first. The area packs are kept by js/pack.js.
 const KEPT = "app";
-const FILES = ["./", "guide.css", "old.html", "style.css", "manifest.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js",
+const FILES = ["./", "skate.html", "front.css", "front.js", "guide.css", "old.html", "style.css", "manifest.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js",
   "vendor/type/rubik.woff2", "vendor/type/shrikhand.woff2",
   "vendor/fonts/Liberation Sans Regular/0-255.pbf", "vendor/fonts/Liberation Sans Regular/256-511.pbf",
   ...["app", "card", "carry", "drawings", "garage", "gear", "ideas", "look", "map", "network", "pack", "page", "pocket", "preferences", "recorder", "ride", "roughness", "routes", "search", "sound", "store", "strip", "wishes"]
@@ -14,7 +14,7 @@ self.addEventListener("install", (event) => event.waitUntil(
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (event) => {
   const { url, method } = event.request;
-  if (method !== "GET" || !url.startsWith(self.registration.scope) || url.includes("/packs/")) return;
+  if (method !== "GET" || !url.startsWith(self.registration.scope) || /\/(packs|live|city|groningen|longbeach|santabarbara)\//.test(url)) return;
   event.respondWith((async () => {
     const cache = await caches.open(KEPT);
     try {

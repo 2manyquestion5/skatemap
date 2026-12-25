@@ -1,0 +1,47 @@
+// Where everything comes from. Nothing is shown without a line from this list; what we work out ourselves says from what.
+export const FROM = {
+  osm: ["OpenStreetMap", "https://www.openstreetmap.org/copyright", "open licence, ODbL"],
+  "lb-landmarks": ["City of Long Beach, historic landmarks", "https://services6.arcgis.com/yCArG7wGXGyWLqav/arcgis/rest/services/Historical_Landmarks/FeatureServer/0", "terms of use of the city: free to copy, publish and adapt"],
+  "lb-repair": ["City of Long Beach, repair and water stations, 2019", "https://services6.arcgis.com/yCArG7wGXGyWLqav/arcgis/rest/services/BikeRechargingStations/FeatureServer/0", "terms of use of the city: free to copy, publish and adapt"],
+  "lb-hoods": ["City of Long Beach, neighborhoods", "https://services6.arcgis.com/yCArG7wGXGyWLqav/arcgis/rest/services/Neighborhoods/FeatureServer/0", "terms of use of the city: free to copy, publish and adapt"],
+  "lb-pavement": ["City of Long Beach, pavement condition 2020", "https://services6.arcgis.com/yCArG7wGXGyWLqav/arcgis/rest/services/Map_WFL2/FeatureServer/1", "terms of use of the city: free to copy, publish and adapt"],
+  "lb-trees": ["City tree list, copied by journalist Matt Stiles, 2024", "https://github.com/stiles/la-trees", "his copy is MIT; the city's own terms are not written there"],
+  "lb-rules": ["City of Long Beach, rules for bikes and walkers", "https://www.longbeach.gov/goactivelb/resources/laws-for-pedestrians-bikes-e-bikes-and-e-scooters/", "public page of the city"],
+  "lb-skateparks": ["City of Long Beach, skate parks", "https://www.longbeach.gov/park/recreation-programs/sports-and-athletics/skate-parks/", "public page of the city"],
+  "lb-bus": ["Long Beach Transit, live", "https://ridelbt.com/gtfs-feed/", "the state of California marks it as an open licence"],
+  "lb-train": ["LA Metro, timetable of the A Line", "https://developer.metro.net/gtfs-schedule-data/", "public timetable, terms of Metro not checked for publishing"],
+  "sb-bus": ["Santa Barbara MTD, live and timetable", "https://sbmtd.gov/gtfs", "the state of California marks it as an open licence"],
+  "sb-train": ["Amtrak, timetable", "https://www.amtrak.com", "public timetable, terms not checked for publishing"],
+  "gr-bus": ["OVapi, live buses and timetable", "https://gtfs.ovapi.nl", "free to use; timetable CC0, lines ODbL"],
+  "gr-train": ["OVapi, timetable of NS and Arriva", "https://gtfs.ovapi.nl", "CC0, lines ODbL"],
+  "gr-works": ["NDW, roadworks and events", "https://opendata.ndw.nu", "CC0"],
+  opensky: ["The OpenSky Network, live planes", "https://opensky-network.org", "for research and other non-commercial use"],
+  "lb-bike": ["Long Beach Bike Share, live", "https://www.longbeachbikeshare.com", "official feed for apps"],
+  "sb-hoods": ["City of Santa Barbara, neighborhoods", "https://gisportal.santabarbaraca.gov/hosting/rest/services/Zoning_Neighborhood/FeatureServer/0", "no licence written with it"],
+  "sb-trees": ["City of Santa Barbara and West Coast Arborists, trees", "https://gisportal.santabarbaraca.gov/server1/rest/services/CitySantaBarbara/MapServer/246", "no licence written with it"],
+  "sb-bike": ["Santa Barbara BCycle, live", "https://santabarbara.bcycle.com", "official feed for apps"],
+  cbs: ["CBS and Kadaster, neighbourhoods 2024", "https://www.pdok.nl/introductie/-/article/cbs-wijken-en-buurten", "CC BY 4.0"],
+  "gr-trees": ["Gemeente Groningen, trees", "https://data.groningen.nl", "CC BY 4.0"],
+  "gr-bike": ["NS OV-fiets, through OpenOV, live", "https://www.ns.nl/en/door-to-door/ov-fiets", "open feed"],
+  "gr-bridges": ["Rijkswaterstaat, bridges that open", "https://www.vaarweginformatie.nl", "open data of the state, free to use again"],
+  bag: ["BAG, Kadaster", "https://www.pdok.nl/introductie/-/article/basisregistratie-adressen-en-gebouwen-ba-1", "public domain"],
+  ahn: ["AHN, heights", "https://www.ahn.nl", "CC0"],
+  "scan-lb": ["U.S. Geological Survey, laser scan of 2023", "https://registry.opendata.aws/usgs-lidar/", "public domain"],
+  "scan-sb": ["U.S. Geological Survey, laser scan of 2018", "https://registry.opendata.aws/usgs-lidar/", "public domain"],
+  naip: ["Aerial photo of 2024, 60 cm a dot: USDA, NAIP", "https://planetarycomputer.microsoft.com/dataset/naip", "public domain"],
+  pdok: ["Aerial photo: Beeldmateriaal Nederland, through PDOK", "https://www.pdok.nl/introductie/-/article/pdok-luchtfoto-rgb-open-", "CC BY 4.0"],
+  commons: ["Wikimedia Commons, photos", "https://commons.wikimedia.org", "each photo has its own open licence, shown under it"],
+  panoramax: ["Panoramax, photos from the street", "https://panoramax.xyz", "each photo has its own open licence, shown under it"],
+  meteo: ["Open-Meteo.com, weather", "https://open-meteo.com", "CC BY 4.0"],
+};
+export const HERE = {
+  groningen: { trees: "gr-trees", houses: "bag", scan: "ahn", photo: "pdok", bike: "gr-bike", bus: "gr-bus", train: "gr-train", plane: "opensky", hoods: "cbs", bridges: "gr-bridges", works: "gr-works", more: ["commons", "panoramax"] },
+  "santa-barbara": { trees: "sb-trees", houses: "osm", scan: "scan-sb", photo: "naip", bike: "sb-bike", bus: "sb-bus", train: "sb-train", plane: "opensky", hoods: "sb-hoods", more: ["commons"] },
+  "long-beach": { trees: "lb-trees", houses: "osm", scan: "scan-lb", photo: "naip", bike: "lb-bike", bus: "lb-bus", hoods: "lb-hoods", pavement: "lb-pavement", more: ["commons", "lb-landmarks", "lb-repair", "lb-rules", "lb-skateparks"], rules: "lb-rules", skateparks: "lb-skateparks" },
+};
+// What the website may not show, or cannot. On its page of sources, so that everybody sees what a city still keeps closed.
+export const MISSING = {
+  groningen: [["Live places of buses, delays of trains, shared bikes", "These services do not answer other websites. Buses and trains drive by their timetable here."]],
+  "santa-barbara": [["Most street trees", "We found no licence with the list of the city. You see only the trees that people put on OpenStreetMap."], ["Neighborhoods", "We found no licence with the list of the city."], ["Trains", "We found no licence with the timetable of Amtrak."], ["Live places of buses", "This service does not answer other websites. Buses drive by their timetable here."], ["Roadworks", "We found no open list."]],
+  "long-beach": [["Most street trees", "The large list we found has no clear licence. You see only the trees that people put on OpenStreetMap."], ["Trains", "LA Metro wants every website to register before it shows the timetable of the A Line."], ["Roadworks", "We found no open list."]],
+};

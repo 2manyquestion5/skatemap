@@ -12,21 +12,24 @@ In this folder:
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Then open http://localhost:8000. A phone only gives a website its GPS and motion sensor over https,
+Then open http://localhost:8000 for the cities, or http://localhost:8000/skate.html for the skate app. A phone only gives a website its GPS and motion sensor over https,
 so recording on a phone works once the site is on GitHub Pages (or another https address).
 
 The first app is still there as `old.html`, until the new one has done a real ride. Both use the same saved data.
 
 ## The city atlas
 
-`city/` is a 3D map of all of Groningen and Santa Barbara, at https://map.opensourceoutside.org/city/. It shares your garage and rides
+The front page (`index.html`, `front.css`, `front.js`) asks which city you want to see: `/groningen/`, `/longbeach/` or `/santabarbara/`, each a 3D map of the whole city.
+All three are made by a program, so do not change files in those folders by hand. The atlas shares your garage and rides
 with the skate guide, in the same browser. Heights and roofs are measured; windows, doors, wall colours and leaves are drawn or estimated, and
 the page says so. The weather comes with the site, four times an hour. Data: 3DBAG (tudelft3d and 3DGI, CC BY 4.0), BAG and BGT (Kadaster), AHN,
-Gemeente Groningen (CC BY 4.0), Beeldmateriaal Nederland (CC BY 4.0), U.S. Geological Survey, OpenStreetMap contributors (ODbL), Open-Meteo.com (CC BY 4.0).
+Gemeente Groningen (CC BY 4.0), Beeldmateriaal Nederland (CC BY 4.0), U.S. Geological Survey, USDA NAIP, City of Long Beach, OVapi, NDW, Santa Barbara MTD, Long Beach Transit, OpenStreetMap contributors (ODbL), Open-Meteo.com (CC BY 4.0).
 
 ## What stays private
 
-- The browser may only talk to the address the site itself is on; the page blocks everything else. There is no map company, no search service and no statistics.
+- The browser may only talk to the address the site itself is on; the page blocks everything else, apart from the exceptions below. There is no map company, no search service and no statistics.
+- In the city atlas, only while you switch them on: shared bikes in California and live buses in Long Beach. Your browser then asks BCycle, Long Beach Bike Share or
+  Long Beach Transit itself, so they see your internet address. Nothing about you or your trip is in that question.
 - One exception, only in `old.html`: "Satellite photo", off until you switch it on. Those pictures come from PDOK, the
   map service of the Dutch government, which can then see which part of the city you look at.
 - The city is downloaded once (Groningen: 39 MB, and then the street photos). The map starts after the first 16 MB. After that, searching, planning
@@ -92,7 +95,7 @@ Each city is a folder in `packs/`, made by the harvester (`../harvester`). See i
 
 ## Files
 
-The app (`index.html`, `guide.css`) is in `js/guide/`:
+The app (`skate.html`, `guide.css`) is in `js/guide/`:
 
 - `main.js`: the screens. Search, panel, map buttons and bar never move
 - `city.js`: loading the city, the map and its layers, and what your rides say. The only file that names a city

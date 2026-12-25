@@ -14,6 +14,13 @@
 !/packs/
 !/vendor/
 !/city/
+!/skate.html
+!/front*
+!/groningen/
+!/longbeach/
+!/long-beach/
+!/santabarbara/
+!/santa-barbara/
 !/.github/
 .env*
 
