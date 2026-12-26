@@ -45,10 +45,10 @@ export const myFace = () => face(me());
 
 const GROUPS = { asphalt: ["Asphalt", "#8f96a1"], tiles: ["Tiles", "#dccfa8"], bricks: ["Bricks", "#d98d73"], cobbles: ["Cobbles", "#776d64"], loose: ["Loose ground", "#d3bd90"], open: ["Not known", "#e3e5ea"] };
 const GROUP_OF = { asphalt: "asphalt", sealed: "asphalt", concrete: "asphalt", concrete_slabs: "asphalt", rubber: "asphalt", tiles: "tiles", bricks: "bricks", concrete_blocks: "bricks", blocks: "bricks", decorative: "bricks", cobbles: "cobbles", rough_cobbles: "cobbles", compacted: "loose", fine_gravel: "loose", gravel: "loose", dirt: "loose", sand: "loose", grass: "loose", woodchips: "loose", unpaved: "loose" };
-const walked = new Map();
+const walked = new WeakMap();
 // One ride: metres per kind of ground, the streets, and how often it went over a bridge. The street is the closest one, so it is an estimate.
 function alongRide(ride) {
-  const key = ride.id + "/" + ride.points.length; if (walked.has(key)) return walked.get(key); const { network, after } = phone, out = { ground: {}, streets: new Set(), bridges: 0 }; let on = false;
+  const key = ride; if (walked.has(key)) return walked.get(key); const { network, after } = phone, out = { ground: {}, streets: new Set(), bridges: 0 }; let on = false;
   for (let k = 1; k < ride.points.length; k++) {
     const [a, b] = [ride.points[k - 1], ride.points[k]]; if (isHole(a, b)) { on = false; continue; } const near = network.nearest([(a.lng + b.lng) / 2, (a.lat + b.lat) / 2], 15), group = near ? GROUP_OF[after.paving(near.street)] ?? "open" : "open";
     out.ground[group] = (out.ground[group] ?? 0) + metresBetween(at(a), at(b)); if (near && network.name(near.street)) out.streets.add(network.name(near.street)); const bridge = !!near && !!(network.may[near.street] & 8); if (bridge && !on) out.bridges++; on = bridge;
@@ -58,7 +58,7 @@ function alongRide(ride) {
 const sumOf = (rides) => rides.map(alongRide).reduce((all, one) => { for (const [key, m] of Object.entries(one.ground)) all[key] = (all[key] ?? 0) + m; return all; }, {});
 // What you wear is found by going places. Counted here, on this device. Never for speed, and never for sharing something.
 export function found() {
-  const { rides } = phone, all = rides.map(alongRide), ground = sumOf(rides);
+  const rides = phone.myRides(), all = rides.map(alongRide), ground = sumOf(rides);
   const count = { bridges: all.reduce((s, one) => s + one.bridges, 0), bricks: Math.floor((ground.bricks ?? 0) / 1000), stories: new Set(rides.flatMap((one) => ui.passed(one.points).map((story) => story.id))).size, streets: new Set(all.flatMap((one) => [...one.streets])).size };
   return Object.entries(EXTRAS).map(([id, one]) => ({ id, ...one, now: Math.min(one.of, count[one.count]), done: count[one.count] >= one.of }));
 }
@@ -97,17 +97,17 @@ export function setup(given) {
     return box;
   }
   const together = (gear) => {
-    const mine = phone.rides.filter((one) => one.gear === gear.id), metres = Object.values(sumOf(mine)).reduce((s, m) => s + m, 0); if (!metres) return h("p", { class: "soft" }, "No rides on it yet. Press Record when you go, and see here what you went over together."); const ground = Object.entries(sumOf(mine)).sort((a, b) => (a[0] === "open") - (b[0] === "open") || b[1] - a[1]), all = ground.reduce((s, [, m]) => s + m, 0) || 1;
+    const mine = phone.myRides().filter((one) => one.gear === gear.id), metres = Object.values(sumOf(mine)).reduce((s, m) => s + m, 0); if (!metres) return h("p", { class: "soft" }, "No rides on it yet. Tap Go when you leave, and see here what you went over together."); const ground = Object.entries(sumOf(mine)).sort((a, b) => (a[0] === "open") - (b[0] === "open") || b[1] - a[1]), all = ground.reduce((s, [, m]) => s + m, 0) || 1;
     return h("section", {}, h("h2", {}, distance(metres) + " together"), h("div", { class: "went" }, ground.map(([key, m]) => h("i", { style: "width:" + (m / all) * 100 + "%;background:" + GROUPS[key][1], title: GROUPS[key][0] }))), h("p", { class: "soft" }, ground.map(([key, m]) => distance(m) + " " + GROUPS[key][0].toLowerCase()).join(", ") + ". Estimated: each piece counts for the street closest to it."));
   };
-  const waysPart = (gear) => (gear.kind === "surfboard" ? null : h("section", {}, h("h2", {}, "How you like to go on it"), h("div", { class: "wayslist" }, you.profiles.map((one) => h("div", {}, h("button", { class: "pickway", "aria-pressed": String(one === you.active()), onclick: () => { you.choose(one); again(); } }, h("b", {}, one.name), h("small", {}, you.saysWay(one))), h("button", { class: "chip", "aria-label": "Change " + one.name, onclick: () => open({ kind: "way", id: one.id }) }, "Edit")))), h("div", { class: "chips" }, h("button", { class: "chip", onclick: () => { const made = you.addProfile({ name: "New way", wish: { ...you.active().wish }, likes: [...you.active().likes] }); ui.replan(); open({ kind: "way", id: made.id }); } }, "+ New way"), h("button", { class: "chip", onclick: () => { you.originals(); again(); say("The first ways of this " + GEAR_KINDS[gear.kind].label.toLowerCase() + " are back. Your own ways stayed."); } }, "Bring back the originals"))));
+  const waysPart = (gear) => (gear.kind === "surfboard" ? null : h("section", {}, h("h2", {}, "How you like to ride it"), h("div", { class: "wayslist" }, you.profiles.map((one) => h("div", {}, h("button", { class: "pickway", "aria-pressed": String(one === you.active()), onclick: () => { you.choose(one); again(); } }, h("b", {}, one.name), h("small", {}, you.saysWay(one))), h("button", { class: "chip", "aria-label": "Change " + one.name, onclick: () => open({ kind: "way", id: one.id }) }, "Edit")))), h("div", { class: "chips" }, h("button", { class: "chip", onclick: () => { const made = you.addProfile({ name: "New way", wish: { ...you.active().wish }, likes: [...you.active().likes] }); ui.replan(); open({ kind: "way", id: made.id }); } }, "+ New way"), h("button", { class: "chip", onclick: () => { you.originals(); again(); say("The first ways of this " + GEAR_KINDS[gear.kind].label.toLowerCase() + " are back. Your own ways stayed."); } }, "Bring back the originals"))));
 
   PAGES.garage = () => {
     const gear = you.gear(), [word, use] = GO[gear.kind], can = ui.can(use);
     return [h("h1", {}, "Garage"), room(gear), h("div", { class: "called" }, h("div", {}, h("b", {}, gear.name), h("small", {}, describeGear(gear) + (partsOf(gear).filter((one) => one.routes).some((one) => one.keys.some((key) => isSure(gear, key))) || NO_WHEELS.includes(gear.kind) ? "" : ", a guess"))), h("button", { class: "chip", onclick: () => open({ kind: "setup" }) }, "Rename")), can ? h("button", { class: "main", onclick: () => open({ kind: "use", id: use }) }, word) : null,
       h("div", { class: "tiles" }, h("button", { onclick: () => open({ kind: "setup" }) }, svg(WHEEL, "0 0 24 24"), "Setup"), h("button", { onclick: () => open({ kind: "looks" }) }, svg(SMILE, "0 0 24 24"), "Looks"), h("button", { onclick: () => open({ kind: "me" }) }, myFace(), "You"), h("button", { onclick: () => open({ kind: "newthing" }) }, svg(PLUS, "0 0 24 24"), "Add")),
       NO_WHEELS.includes(gear.kind) ? null : h("section", {}, h("h2", {}, "How the ground feels on it"), feelsPart(gear)), gear.kind === "surfboard" ? null : together(gear), waysPart(gear),
-      gear.kind === "surfboard" ? null : h("button", { class: "phoneline", onclick: () => open({ kind: "pocket" }) }, h("span", {}, h("small", {}, "Your phone while you go"), h("b", {}, pocket.phoneSays(gear) || "Not known yet")), h("em", {}, pocket.phoneSays(gear) ? "Change" : "Say it")),
+      gear.kind === "surfboard" ? null : h("button", { class: "phoneline", onclick: () => open({ kind: "pocket" }) }, h("span", {}, h("small", {}, "Your phone while you ride"), h("b", {}, pocket.phoneSays(gear) || "Not known yet")), h("em", {}, pocket.phoneSays(gear) ? "Change" : "Say it")),
       ui.about(), you.gears.length > 1 ? h("button", { class: "quiet", onclick: () => { if (confirm("Take “" + gear.name + "” out of your garage? Its rides stay.")) { you.removeGear(gear); again(); } } }, "Take " + gear.name + " out of the garage") : null];
   };
 

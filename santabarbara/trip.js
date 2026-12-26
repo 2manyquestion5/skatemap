@@ -1,10 +1,11 @@
 // One trip: where it starts, where you stop, where it ends, and when. No screen and no map in here, so that it can be tested alone.
 // Every change can be undone. The trip is kept in this browser and never sent.
 //
-// A stop is { x, z, name, stay, via, had }: stay in minutes; via is a point you only pass, from pulling the line; had means you were there.
+// A stop is { x, z, name, stay, via, had }: stay in minutes; via is a point you only pass, from pulling the line; had means you were there;
+// check is the key of something to check there (checking.js).
 
 const MOST_UNDO = 40, copy = (one) => JSON.parse(JSON.stringify(one)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export const spotOf = (one, name = one.name) => ({ x: Math.round(one.x * 10) / 10, z: Math.round(one.z * 10) / 10, name: String(name ?? "this spot").slice(0, 90), ...(one.hours ? { hours: one.hours } : {}), ...(one.stay ? { stay: one.stay } : {}), ...(one.via ? { via: true } : {}), ...(one.had ? { had: true } : {}), ...(one.me ? { me: true } : {}) });
+export const spotOf = (one, name = one.name) => ({ x: Math.round(one.x * 10) / 10, z: Math.round(one.z * 10) / 10, name: String(name ?? "this spot").slice(0, 90), ...(one.hours ? { hours: one.hours } : {}), ...(one.stay ? { stay: one.stay } : {}), ...(one.via ? { via: true } : {}), ...(one.had ? { had: true } : {}), ...(one.me ? { me: true } : {}), ...(one.check ? { check: String(one.check).slice(0, 160) } : {}) });
 // What comes out of storage is checked: only what a trip needs, only sensible numbers.
 export function tidy(one, inside = () => true) {
   if (!one || !Array.isArray(one.stops)) return null; const stops = one.stops.filter((s) => s && Number.isFinite(s.x) && Number.isFinite(s.z) && inside(s.x, s.z)).slice(0, 40).map((s) => spotOf(s)); if (!stops.length || (stops.length < 2 && !one.lacks)) return null;
@@ -67,7 +68,7 @@ export const writeTime = (d) => { const two = (n) => String(n).padStart(2, "0");
 export const later = (d, seconds) => new Date(d.getTime() + seconds * 1000);
 // A first guess of how long somebody stays, in minutes. Everybody can change it.
 const STAY = { restaurant: 60, cafe: 30, bar: 60, pub: 60, fast_food: 20, ice_cream: 10, bakery: 5, supermarket: 15, convenience: 5, museum: 75, stage: 120, library: 30, landmark: 5, art: 5, memorial: 5, view: 10, beach: 45, park: 20, playground: 30, market: 20, toilet: 5, water: 2, repair: 10, story: 5, spot: 30, skatepark: 45, shop: 15 };
-export const firstStay = (one) => STAY[one.kind === "park" ? "skatepark" : one.kind] ?? (one.story ? STAY.story : one.kind ? STAY.spot : one.k === "shop" ? STAY[one.t] ?? STAY.shop : typeof one.t === "string" && STAY[one.t] ? STAY[one.t] : STAY[one.k]) ?? 0;
+export const firstStay = (one) => (one.check ? 2 : null) ?? STAY[one.kind === "park" ? "skatepark" : one.kind] ?? (one.story ? STAY.story : one.kind ? STAY.spot : one.k === "shop" ? STAY[one.t] ?? STAY.shop : typeof one.t === "string" && STAY[one.t] ? STAY[one.t] : STAY[one.k]) ?? 0;
 // legs: seconds for each piece between two points of pending(). Gives when you come and go at each of them.
 export function clockOf(trip, list, legs, now) {
   const stays = list.map((s, k) => (k && k < list.length - 1 && !s.via ? (s.stay ?? 0) * 60 : 0)), whole = legs.reduce((a, b) => a + b, 0) + stays.reduce((a, b) => a + b, 0), asked = readTime(trip.when.at), leave = trip.when.kind === "there" && asked ? later(asked, -whole) : trip.when.kind === "leave" && asked ? asked : now;

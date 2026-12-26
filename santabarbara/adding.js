@@ -57,7 +57,7 @@ const waiting = () => ui.h("p", { class: "soft", role: "status" }, "Looking alon
 function pins(picks, rest) { ui.pins([...picks.map(({ one, names }) => ({ ...one.p, name: ui.nameOf(one.p), colour: COLOUR, tag: called(names) })), ...rest.slice(0, 10).map((one) => ({ ...one.p, name: ui.nameOf(one.p), colour: "#7d8592" }))]); }
 
 function page({ q = "", thing = null, reach = REACH }) {
-  const { h } = ui, { trip } = journey, riding = journey.active(); if (!trip?.mine || trip.lacks) { ui.pins([]); return [h("h1", {}, "Add to your route"), h("p", {}, trip?.done ? "You are there." : "There is no route yet to add something to. Choose where you go first.")]; }
+  const { h } = ui, { trip } = journey, riding = journey.active(); if (!trip?.mine || trip.lacks) { ui.pins([]); return [h("h1", {}, "On the way"), h("p", {}, trip?.done ? "You are there." : "There is no route yet to add something to. Choose a place first.")]; }
   const text = q.trim(), asked = text.length > 1 ? ui.question(text) : null, subject = thing ?? asked?.subject ?? null, list = thing ? ui.POOL[thing]() : asked ? ui.poolOf(asked) : null;
   const foot = riding ? null : h("div", { class: "ready" }, h("p", {}, h("b", {}, ui.minutes(trip.mine.seconds)), ", " + distance(trip.mine.metres) + (trip.stops.filter((s) => !s.via).length > 2 ? ", " + ((n) => n + (n === 1 ? " stop" : " stops"))(trip.stops.filter((s) => !s.via).length - 2) : "")), h("button", { class: "main", onclick: () => ui.openTrip() }, "Done"));
   if (!subject && text.length < 2) return [...front(riding), foot];
@@ -75,9 +75,9 @@ function found(got, subject, about, riding) {
     subject === "groceries" && !riding ? h("button", { class: "chip in", onclick: () => ui.open({ kind: "add", q: "shops" }, true) }, "All kinds of shops") : null, !riding && got.all.some((one) => one.p.hours) && ui.holiday() ? h("p", { class: "soft" }, "Holiday hours are not known, so check first.") : null, ui.from("osm")];
 }
 function front(riding) {
-  const { h } = ui, grid = h("div", { class: "six" + (riding ? " large" : "") }, buttons().map((id) => h("button", { onclick: () => ui.open({ kind: "add", thing: id }) }, pic(THINGS[id][1]), THINGS[id][0]))); if (riding) { ui.pins([]); return [h("h1", {}, "What do you need?"), grid]; }
+  const { h } = ui, grid = h("div", { class: "six" + (riding ? " large" : "") }, buttons().map((id) => h("button", { onclick: () => ui.open({ kind: "add", thing: id }) }, pic(THINGS[id][1]), THINGS[id][0]))); if (riding) { ui.pins([]); return [h("h1", {}, "On the way"), grid]; }
   const got = passing(), some = got.done ? got.all.filter((one) => one.state !== "closed" && one.seconds * ui.pace() < 240).slice(0, 3) : []; pins([], some);
   const old = ui.kept("recent-" + ui.CITY, []).filter((s) => !journey.trip.stops.some((t) => Math.hypot(t.x - s.x, t.z - s.z) < 15)).slice(0, 4);
-  return [h("div", {}, h("h1", {}, "Add to your route"), h("p", { class: "soft" }, "Or type it, or tap a place on the map.")), grid, got.done ? (some.length ? h("section", {}, h("h2", {}, "You will pass close to"), h("div", {}, some.map((one) => row(one)))) : null) : waiting(),
+  return [h("div", {}, h("h1", {}, "On the way"), h("p", { class: "soft" }, "What do you need? Type it, or tap a place on the map.")), grid, ui.checks(), got.done ? (some.length ? h("section", {}, h("h2", {}, "You will pass close to"), h("div", {}, some.map((one) => row(one)))) : null) : waiting(),
     old.length ? h("section", {}, h("h2", {}, "Places you used before"), h("div", {}, old.map((s) => h("button", { class: "item", onclick: () => { journey.add(s); forget(); ui.render(); } }, h("b", {}, s.name), h("em", {}, "+"))))) : null];
 }

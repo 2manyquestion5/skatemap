@@ -10,6 +10,7 @@ import { FIRST_GEAR, GEAR_KINDS, NO_WHEELS, feel, fromBefore, gearOf } from "../
 import * as store from "../store.js";
 import { HillPlanner } from "./finder.js";
 import { CITY, index } from "../../../world.js";
+import { asFixed, everywhere } from "../../../ridedata.js";
 
 const get = (name) => fetch("packs/" + CITY + "/pack/" + name + ".json").then((r) => { if (!r.ok) throw new Error(name + " is not there"); return r.json(); });
 export const [info, raw, slopes, spots, town, covers, stairs, parks, hang] = await Promise.all([...["pack", "network", "slopes", "spots", "town", "covers", "stairs", "parks", "hang"].map(get), store.ready()]);
@@ -54,6 +55,8 @@ class AtlasPlanner extends GuidePlanner {
     return route;
   }
 }
+// Where stairs lead and what helps to get up and down (make/leads.py). A city that has no such file goes without.
+export const leads = await get("leads").catch(() => ({}));
 export const network = new Network(raw, info), planner = new AtlasPlanner(network, slopes);
 // Your garage has its own place. The older skate app kept it under "gears"; that is copied once, and stays as it was. "before" is for atlas-you.js, which makes the ways.
 const POCKETS = /^((front|back) (left|right) pocket|jacket|bag|hand|on the board)$/;
@@ -71,12 +74,12 @@ export const gears = garage.gears;
 export const choices = new Map(), corrections = new Map(), felt = new Map(), been = new Set(), after = {}, [west, south, east, north] = info.box;
 // What you marked is kept as a place, because a new map can number its streets differently. The same way of writing as the phone app, with the reason beside it,
 // and which piece it was: two pieces can lie on top of each other.
-const marks = await store.all("choices"), streetOf = (mark) => (mark.piece ? network.nearest([mark.lng, mark.lat], 20, (i) => network.way[i] === mark.piece[0] && Math.abs(network.length[i] - mark.piece[1]) < 0.5) : null)?.street ?? network.nearest([mark.lng, mark.lat], 20)?.street; export const whys = new Map();
+const marks = await store.all("choices"), streetOf = (mark) => (mark.piece ? network.nearest([mark.lng, mark.lat], 20, (i) => network.way[i] === mark.piece[0] && Math.abs(network.length[i] - mark.piece[1]) < 0.5) : null)?.street ?? network.nearest([mark.lng, mark.lat], 20)?.street; export const whys = new Map(), pieceAt = streetOf;
 function applyMarks() { choices.clear(); corrections.clear(); whys.clear(); for (const mark of marks) { const street = streetOf(mark); if (street === undefined) continue; if (mark.choice) { choices.set(street, mark.choice); if (mark.why) whys.set(street, mark.why); } if (mark.paving) corrections.set(street, mark.paving); } }
 applyMarks();
-// list: [[street, { choice, why }], ...]. Gives back the same list with what it was, to undo it.
+// list: [[street, { choice, why, paving }], ...]. Gives back the same list with what it was, to undo it.
 export async function markStreets(list) {
-  const was = list.map(([street]) => [street, { choice: choices.get(street) ?? null, why: whys.get(street) ?? null }]), old = new Map(marks.map((mark) => [streetOf(mark), mark]));
+  const was = list.map(([street]) => [street, { choice: choices.get(street) ?? null, why: whys.get(street) ?? null, paving: corrections.get(street) ?? null }]), old = new Map(marks.map((mark) => [streetOf(mark), mark]));
   await Promise.all(list.map(async ([street, change]) => {
     const line = network.line(street), a = line[(line.length - 1) >> 1], b = line[line.length >> 1], had = old.get(street), mark = { id: had?.id ?? crypto.randomUUID(), lng: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, choice: had?.choice ?? null, paving: had?.paving ?? null, piece: [network.way[street], Math.round(network.length[street] * 100) / 100], ...change };
     if (had) marks.splice(marks.indexOf(had), 1); if (mark.choice || mark.paving) marks.push(mark); if (mark.choice || mark.paving) await store.save("choices", mark); else if (had) await store.remove("choices", had.id);
@@ -88,6 +91,8 @@ const here = () => rides.filter(({ points: [p] }) => p.lng > west && p.lng < eas
 const worn = CITY === "long-beach" ? await get("condition").catch(() => ({})) : {}, byWear = (score) => Math.max(-0.5, Math.min(1.5, ((70 - score) / 40) * 1.2));
 // Where nobody wrote down the paving: as rough as other streets of that kind in this city, and a bit more, because we do not know. A guess is never better than
 // good asphalt (3), and never so bad (6) that it closes a street. The state stays "unknown".
+// Your rides as you say they were (ridedata.js). What the app tells about them uses these; the recordings stay as they are in "rides".
+export const myRides = () => rides.map(asFixed);
 function guessTheRest() {
   const usual = new Map(), seen = new Set(), walk = Math.max(US ? 3 : 0, after.predict(SIDEWALK, "footpath").value); after.worn = new Uint8Array(network.count);
   for (let i = 0; i < network.count; i++) { if (after.state[i] === 0) continue; const kind = network.kind(i), key = kind + "/" + network.way[i]; if (seen.has(key)) continue; seen.add(key); const one = usual.get(kind) ?? { sum: 20, n: 4 }; one.sum += after.value[i]; one.n++; usual.set(kind, one); }
@@ -104,8 +109,8 @@ export function asRidden(mine) {
   }); return [list, all];
 }
 export function learn() {
-  const mine = here(), [rolled, all] = asRidden(mine.filter((ride) => !onFoot(ride))); Object.assign(after, estimate(network, rolled, all, corrections)); guessTheRest(); felt.clear(); been.clear();
-  for (const [street, passes] of matchRides(network, rolled, all)) { felt.set(street, passes); been.add(street); } const walked = mine.filter(onFoot); if (walked.length) for (const street of matchRides(network, walked, gears).keys()) been.add(street);
+  const raw1 = here(), mine = raw1.map(asFixed), [rolled, all] = asRidden(mine.filter((ride) => !onFoot(ride))); Object.assign(after, estimate(network, rolled, all, corrections)); guessTheRest(); felt.clear(); been.clear();
+  for (const [street, passes] of matchRides(network, rolled, all)) { felt.set(street, passes); been.add(street); } const beside = raw1.map(everywhere).filter((ride, n) => ride.points.some((p, k) => p.shake !== mine[n].points[k].shake)); if (beside.length) for (const street of matchRides(network, beside, gears).keys()) been.add(street); const walked = mine.filter(onFoot); if (walked.length) for (const street of matchRides(network, walked, gears).keys()) been.add(street);
 }
 learn();
 // The phone app draws its reports on its own map through these two. Here main.js says what to do with them.

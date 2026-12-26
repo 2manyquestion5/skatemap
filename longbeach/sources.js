@@ -36,6 +36,11 @@ export const FROM = {
   tides: ["NOAA, tides", "https://tidesandcurrents.noaa.gov", "public domain"],
   buoy: ["NOAA, buoy 46256, Long Beach Channel", "https://www.ndbc.noaa.gov/station_page.php?station=46256", "public domain"],
   breakwater: ["U.S. Army Corps of Engineers, study of East San Pedro Bay", "https://longbeach.gov/globalassets/city-manager/media-library/documents/tidelands/ecosystem-study/905banalysis_final", "public report, on the site of the city"],
+  "tide-bay": ["California Water Boards, Los Cerritos Channel and Alamitos Bay", "https://www.waterboards.ca.gov/losangeles/water_issues/programs/regional_program/Water_Quality_and_Watersheds/los_cerritos_channel/summary.shtml", "public page of the state"],
+  "tide-lagoon": ["City of Long Beach, Colorado Lagoon project", "https://longbeach.gov/pw/projects/colorado-lagoon-project/", "public page of the city"],
+  "tide-river": ["California Water Boards, Los Angeles River", "https://www.waterboards.ca.gov/losangeles/water_issues/programs/regional_program/Water_Quality_and_Watersheds/los_angeles_river_watershed/la_summary.shtml", "public page of the state"],
+  "tide-rainbow": ["California State Parks, Rainbow Harbor lies in Queensway Bay", "https://www.parks.ca.gov/BoatingFacilities/f/1008", "public page of the state"],
+  "tide-harbor": ["NOAA, the tide station on the City Pier in the harbor", "https://tidesandcurrents.noaa.gov/benchmarks/9411340.html", "public domain"],
   meteo: ["Open-Meteo.com, weather", "https://open-meteo.com", "CC BY 4.0"],
 };
 export const HERE = {

@@ -85,12 +85,13 @@ export function groundAt(px, py) {
 const fingers = new Map(); let held = null, moved = 0, onClick = () => {}, onHover = () => {}, onDouble = () => {}, hands = () => {}, onGrab = () => null, grip = null, holding = 0;
 export const listen = (about) => { onClick = about.click ?? onClick; onHover = about.hover ?? onHover; onDouble = about.double ?? onDouble; hands = about.hands ?? hands; onGrab = about.grab ?? onGrab; };
 // Something on the map that you can pull, such as the line of a trip: with a mouse right away, with a finger after holding it still for a moment.
+// A dot that is there to be dragged comes along with a finger at once: onGrab is asked first with now.
 const letGo = (cancelled) => { clearTimeout(holding); const one = grip; grip = null; one?.up(cancelled); return !!one; };
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 canvas.addEventListener("pointerdown", (event) => {
   halt(); hands(); canvas.focus({ preventScroll: true }); canvas.setPointerCapture(event.pointerId); fingers.set(event.pointerId, { x: event.clientX, y: event.clientY }); moved = fingers.size > 1 ? 99 : 0;
   held = { turning: event.button === 2 || event.button === 1 || event.ctrlKey || event.shiftKey, button: event.button };
-  letGo(true); if (fingers.size > 1 || event.button !== 0 || held.turning) return; const { clientX: x, clientY: y } = event; if (event.pointerType === "mouse") grip = onGrab(x, y, false); else holding = setTimeout(() => { if (fingers.size === 1 && moved < 9) { grip = onGrab(x, y, true); if (grip) moved = 99; } }, 420);
+  letGo(true); if (fingers.size > 1 || event.button !== 0 || held.turning) return; const { clientX: x, clientY: y } = event; if (event.pointerType === "mouse") grip = onGrab(x, y, false); else if ((grip = onGrab(x, y, true, true))) moved = 99; else holding = setTimeout(() => { if (fingers.size === 1 && moved < 9) { grip = onGrab(x, y, true); if (grip) moved = 99; } }, 420);
 });
 canvas.addEventListener("pointermove", (event) => {
   const old = fingers.get(event.pointerId); if (!old) { if (event.pointerType === "mouse") onHover(event.clientX, event.clientY); return; }

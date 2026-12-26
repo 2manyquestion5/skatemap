@@ -39,6 +39,8 @@ Gemeente Groningen (CC BY 4.0), Beeldmateriaal Nederland (CC BY 4.0), U.S. Geolo
 - Rides, answers, spots, photos, gear and settings are saved in your browser. If you clear the browser's data they are
   gone, so use "Save a copy" under You, Data. That file shows where you have been. "Open a copy" puts it in another
   browser, beside what is already there; the newest answer wins.
+- Nothing is shared by itself. On the page to share in the atlas you choose what goes along, also each photo and how much is told about it. The atlas then makes a text and files, and
+  you send them yourself, with your own email program, to email@opensourceoutside.org. Whoever reads that sees your email address, as with every email. A person looks at it before anything is used or made public.
 - Whoever hosts the site can see that somebody downloads it, as with every website.
 
 ## Recording a ride

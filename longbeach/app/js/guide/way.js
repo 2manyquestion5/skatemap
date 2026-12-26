@@ -1,3 +1,4 @@
+// Stands in for js/guide/way.js of the phone app. The only difference: a spot that you moved counts at its new place (the key in nearSpots).
 // From you to somewhere: planning, the heights along the way, and the search made visible.
 
 import { network, planner, slopes, after, choices, centre, metresBetween, trafficOn, BUSY } from "./city.js";
@@ -10,7 +11,7 @@ import * as known from "./spots.js";
 let nearFor = "", nearAt = null, middles = null;
 const wide = 111320 * Math.cos((centre[1] * Math.PI) / 180);   // metres in one degree of longitude here
 function nearSpots(likes) {
-  const good = known.all().filter((one) => one.p > 0.5 && one.kind !== "smooth" && (!likes.length || one.kind === "own" || likes.includes(one.kind))), key = likes.join() + "/" + good.map((one) => one.id).join();
+  const good = known.all().filter((one) => one.p > 0.5 && one.kind !== "smooth" && (!likes.length || one.kind === "own" || likes.includes(one.kind))), key = likes.join() + "/" + good.map((one) => one.id + one.at).join();
   if (key === nearFor) return nearAt;
   if (!middles) { middles = new Float64Array(network.count * 2); for (let i = 0; i < network.count; i++) { const line = network.line(i), [x, y] = line[line.length >> 1]; middles[i * 2] = x; middles[i * 2 + 1] = y; } }
   nearFor = key; nearAt = new Float32Array(network.count);

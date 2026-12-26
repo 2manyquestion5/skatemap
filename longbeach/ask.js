@@ -3,11 +3,12 @@
 
 const NOT = [
   [/\b(cheap|cheapest|affordable|budget|price|prices|expensive|free food)\b/, "prices"], [/\b(best|good|nice|nicest|top|popular|famous|rated|reviews?)\b/, "what people think of places"],
-  [/\b(safe|safest|dangerous|crime|sketchy)\b/, "how safe a place is"], [/\b(events?|concerts?|tonight|festivals?|party)\b/, "events"], [/\b(crowded|busy now|empty)\b/, "how crowded it is"],
+  [/\b(safe|safest|dangerous|crime|sketchy)\b/, "how safe a place is"], [/\b(crowded|busy now|empty)\b/, "how crowded it is"],
   [/\b(parking|park my car|garage for)\b/, "car parking"], [/\b(litter|trash|dirty|clean)\b/, "litter"],
 ];
 const FILL = new Set("a an the of for to in at on some any me my i is are there where wheres find show see get want need can you please with and or that place places spot spots area nearest closest around here now something somewhere go what which street streets road roads next".split(" "));
 export const SUBJECTS = [
+  ["event", /\b(events?|concerts?|festivals?|part(y|ies)|tonight)\b/, "Events"],
   ["story", /\b(story|stories|tales?)\b/, "Stories"],
   ["coffee", /\b(coffee|cafes?|espresso|latte)\b/, "Coffee"], ["bakery", /\b(bakery|bakeries|bread|pastry|pastries)\b/, "Bakeries"], ["ice", /\b(ice ?cream|gelato)\b/, "Ice cream"], ["drinks", /\b(bars?|pubs?|beers?|drinks?|cocktails?)\b/, "Drinks"],
   ["groceries", /\b(groceries|grocery|supermarkets?)\b/, "Groceries"], ["skateshop", /\bskate ?(board )?shops?\b/, "Skate shops"], ["repair", /\b(bike|bicycle)? ?(repair|fix|fixit|pump)( stations?)?\b/, "Bike repair"], ["bikeshare", /\b(bike ?share|shared bikes?|rent(al)? (a )?bikes?|bike rental|bcycle|ov-?fiets)\b/, "Shared bikes"], ["bikeshop", /\b(bike|bicycle) shops?\b/, "Bike shops"],

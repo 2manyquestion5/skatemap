@@ -1,12 +1,16 @@
-// Every spot we know, how likely it is good, and what you said about it. Your answers teach the guess.
+// Stands in for js/guide/spots.js of the older skate app. Every spot we know, how likely it is good, and what you said about it. Your answers teach the guess.
+// What the atlas does on its own: a stair that leads to a bike garage, a station or a door counts as busy with people, a long one is hardly ever a spot,
+// and "it is there, but it is not a skate spot" is an answer. Whether something is there at all is learned apart from whether it is good.
 
-import { network, slopes, spots, covers, stairs, hang, after, metresBetween, trafficOn, BUSY } from "./city.js";
+import { network, slopes, spots, covers, stairs, leads, hang, after, metresBetween, trafficOn, BUSY } from "./city.js";
 import * as store from "../store.js";
 import { findHills } from "./finder.js";
 import { smoothStreets } from "./town.js";
 
 const clip = (x) => Math.max(0, Math.min(1, x));
 const GOOD = { asphalt: 1, concrete: 1, concrete_slabs: 0.9, sealed: 0.9, rubber: 0.8, tiles: 0.65, concrete_blocks: 0.55, bricks: 0.45, blocks: 0.45, decorative: 0.45 };
+// The rule that made the guess. It is kept beside every answer: change it when the numbers below change.
+export const RULE = "2026-12-26";
 const WALL = { kademuur: "Quay wall", "osm planter": "Planter" };
 export const TYPES = { ledge: "Ledge", hill: "Hill", smooth: "Smooth street", park: "Skatepark", bench: "Bench", cover: "Covered", stairs: "Stairs", own: "Your spot" };
 
@@ -29,12 +33,15 @@ for (const one of spots.benches) if (one.back === "no") found.push({ id: "bench/
 for (const one of findHills(network, slopes, after)) found.push({ ...one, id: "hill/" + one.at.map((v) => v.toFixed(5)).join(","), what: "Hill", lines: [one.line], name: one.name ?? nameNear(one.at), others: [],
   x: { ground: clip(1 - one.rough / 8), quiet: 1 - one.streets.reduce((s, i) => s + trafficOn(network, i), 0) / one.streets.length, room: one.name ? 0.7 : 0.2, size: clip(one.drop / 5), shape: clip(1 - Math.abs(one.top - 5) / 8), dry: 1 } });
 for (const one of smoothStreets(network, after)) found.push({ ...one, id: "smooth/" + one.name, what: "Smooth street", others: [], x: { ground: clip(1 - one.rough / 6), quiet: 1 - trafficAt(one.at), room: 0.7, size: clip(one.metres / 600), shape: 0.6, dry: 1 } });
+// How well a number of steps fits, and whether it is so long that hardly anybody skates it.
+export const byStep = (n) => ({ shape: n < 2 ? 0.1 : n < 3 ? 0.6 : n <= 7 ? 1 : n <= 9 ? 0.8 : n <= 13 ? 0.35 : 0, long: n > 13 ? 1 : 0 });
 // Stairs. Three to nine steps is what most people jump; the count is measured when no mapper counted.
 for (const one of stairs) {
   if (one.under || !one.steps || one.steps > 60 || (!one.sure && one.rise > one.len * 1.1 + 0.3)) continue;
   const each = one.rise / one.steps, tall = each > 0.09 && each < 0.26 ? one.rise : null, n = one.steps;
-  found.push({ id: "stairs/" + one.o, kind: "stairs", what: "Stairs", steps: n, sure: one.sure, tall, rail: one.rail, at: one.at, lines: [one.line], stair: one.i, name: one.n ?? nameNear(one.at), paving: one.p, others: [],
-    x: { ground: GOOD[one.p] ?? 0.3, quiet: 1 - Math.min(1, one.road * 1.5), room: clip(((one.land ?? 0) + (one.up ?? one.land ?? 0)) / 1.3), size: 0.6, shape: n < 2 ? 0.1 : n < 3 ? 0.6 : n <= 7 ? 1 : n <= 9 ? 0.8 : n <= 13 ? 0.35 : 0, dry: 1 } });
+  const more = leads[one.o] ?? {}, rails = more.rail ?? (one.rail === 1 ? "yes" : undefined);
+  found.push({ id: "stairs/" + one.o, kind: "stairs", what: "Stairs", steps: n, sure: one.sure, tall, rail: one.rail, rails, ramp: more.ramp, gutter: more.gutter, lift: more.lift, to: more.to, at: one.at, lines: [one.line], stair: one.i, name: one.n ?? nameNear(one.at), paving: one.p, others: [],
+    x: { ground: GOOD[one.p] ?? 0.3, quiet: 1 - Math.min(1, one.road * 1.5), room: clip(((one.land ?? 0) + (one.up ?? one.land ?? 0)) / 1.3), size: 0.6, ...byStep(n), busy: more.to ? 1 : 0, dry: 1 } });
 }
 // Dry places. Passages behind each other are one; bus shelters are only drawn on the map.
 const DRY = { roof: "Roof", passage: "Passage under a building", tunnel: "Tunnel", covered: "Covered path" };
@@ -50,11 +57,11 @@ for (const one of spots.skate) if (!found.some((other) => other.kind === "park" 
 // ---------------------------------------------------------------- the guess, and learning from you
 
 export const LOOKS = { ground: "Smooth ground", quiet: "No cars", room: "Room around it", size: "Long enough", shape: "The right height or slope", dry: "No water behind it" };
-const KEYS = [...Object.keys(LOOKS), "ledge", "bench", "hill", "smooth", "cover", "stairs", "one"];
+const KEYS = [...Object.keys(LOOKS), "busy", "long", "ledge", "bench", "hill", "smooth", "cover", "stairs", "one"];
 // How far one answer may push each part: one kind of spot moves easily, everything together hardly.
-const LOOSE = (key) => (key === "one" ? 0.03 : key in LOOKS ? 0.1 : 0.2);
+const LOOSE = (key) => (key === "one" ? 0.03 : key in LOOKS ? 0.1 : key === "busy" ? 0.4 : 0.2);
 // Where the guess starts, before you said anything.
-const START = { ground: 2.2, quiet: 1.6, room: 1.6, size: 1, shape: 1.2, dry: 0.6, ledge: 0, bench: -0.6, hill: 0.1, smooth: 0.1, cover: 0, stairs: -0.5, one: -4.9 };
+const START = { ground: 2.2, quiet: 1.6, room: 1.6, size: 1, shape: 1.2, dry: 0.6, busy: -1.6, long: -2, ledge: 0, bench: -0.6, hill: 0.1, smooth: 0.1, cover: 0, stairs: -0.5, one: -4.9 };
 // Ledges teach about ledges, hills about hills.
 const FAMILY = { ledge: "ledge", bench: "ledge", hill: "hill", smooth: "smooth", cover: "cover", stairs: "stairs" };
 const learned = { ledge: { ...START }, hill: { ...START }, smooth: { ...START }, cover: { ...START }, stairs: { ...START } };
@@ -66,13 +73,22 @@ for (const spot of found) if (spot.kind === "ledge" && !answered.has(spot.id)) s
 const numbers = (spot, x = spot.x) => KEYS.map((key) => (key === "one" || key === spot.kind ? 1 : x[key] ?? 0));
 const guess = (row, weights) => 1 / (1 + Math.exp(-KEYS.reduce((s, key, k) => s + weights[key] * row[k], 0)));
 // Each reason points at one thing, so a "no" teaches more than only no.
-export const ANSWERS = [["good", "Good spot"], ["ground", "Bad ground"], ["room", "No room"], ["quiet", "Too busy"], ["banned", "Not allowed"], ["none", "Nothing there"]];
+export const ANSWERS = [["good", "Good spot"], ["ground", "Bad ground"], ["room", "No room"], ["quiet", "Too busy"], ["banned", "Not allowed"], ["none", "Nothing there"], ["notspot", "Not a skate spot"]];
+// Why something is not a skate spot, and which part of the guess that says something about. "Not allowed" says nothing about the place itself.
+export const WHYNOT = { people: ["Busy with people", { busy: 1 }], leads: ["It leads somewhere", { busy: 1 }], cars: ["Cars", { quiet: 0 }], room: ["No room", { room: 0 }], banned: ["Not allowed", null] };
+// Is it there at all? What the computer found can be wrong, for one kind more than for another. "Yes, that is right" and "Not there" teach only this. fixing.js fills "seen": id -> 1 (it is there), or minus how much it counts against the guess.
+const THERE = { ledge: 0.85, bench: 0.95, hill: 0.95, smooth: 0.95, cover: 0.95, stairs: 0.95 }, SOLID = 20, there = {};
+export const seen = new Map();
+function learnThere() {
+  const count = {}; for (const spot of found) { if (!spot.x) continue; const v = seen.get(spot.id) ?? (said.get(spot.id)?.value === "none" ? -1 : 0); if (!v) continue; const one = (count[spot.kind] ??= [0, 0]); one[v > 0 ? 0 : 1] += Math.abs(v); }
+  for (const [kind, first] of Object.entries(THERE)) { const [yes, no] = count[kind] ?? [0, 0]; there[kind] = (first * SOLID + yes) / (SOLID + yes + no) / first; }
+}
 function learn() {
-  for (const family of Object.keys(learned)) learnOne(family);
-  for (const spot of found) { const one = said.get(spot.id); if (spot.x) spot.p = guess(numbers(spot), weightsFor(spot.kind)); if (one) spot.p = one.value === "good" ? 0.98 : 0.02; }
+  learnThere(); for (const family of Object.keys(learned)) learnOne(family);
+  for (const spot of found) { const one = said.get(spot.id); if (spot.x) spot.p = Math.min(0.97, guess(numbers(spot), weightsFor(spot.kind)) * (seen.get(spot.id) > 0 ? 1 / THERE[spot.kind] : there[spot.kind])); if (one) spot.p = one.value === "good" ? 0.98 : 0.02; }
 }
 function learnOne(family) {
-  const rows = []; for (const spot of found) { if (FAMILY[spot.kind] !== family) continue; const one = said.get(spot.id); if (!one || !spot.x || one.value === "banned") continue; rows.push([numbers(spot, LOOKS[one.value] ? { ...spot.x, [one.value]: 0 } : spot.x), one.value === "good" ? 1 : 0]); }
+  const rows = []; for (const spot of found) { if (FAMILY[spot.kind] !== family) continue; const one = said.get(spot.id); if (!one || !spot.x || one.value === "banned" || one.value === "none" || one.why === "banned") continue; const part = LOOKS[one.value] ? { [one.value]: 0 } : WHYNOT[one.why]?.[1]; rows.push([numbers(spot, part ? { ...spot.x, ...part } : spot.x), one.value === "good" ? 1 : 0]); }
   const weights = { ...START };
   for (let turn = 0; turn < 500; turn++) {
     const pull = KEYS.map((key) => (START[key] - weights[key]) / LOOSE(key));
@@ -82,7 +98,8 @@ function learnOne(family) {
   learned[family] = weights;
 }
 learn();
-export function say(spot, value) { if (value === null) said.delete(spot.id); else said.set(spot.id, { value, date: new Date().toISOString().slice(0, 10) }); store.keep("said", [...said]); if (!value && spot.kind === "park") spot.p = 0.97; learn(); if (spot.kind === "park" && value) spot.p = value === "good" ? 0.98 : 0.02; }
+export const relearn = () => learn();
+export function say(spot, value, why = null) { if (value === null) said.delete(spot.id); else said.set(spot.id, { value, ...(why ? { why } : {}), date: new Date().toISOString().slice(0, 10) }); store.keep("said", [...said]); if (!value && spot.kind === "park") spot.p = 0.97; learn(); if (spot.kind === "park" && value) spot.p = value === "good" ? 0.98 : 0.02; }
 export const verdict = (spot) => spot.kind === "own" ? (spot.secret ? "Yours, secret" : "Yours") : said.has(spot.id) ? (said.get(spot.id).value === "good" ? "You said good" : "You said no: " + ANSWERS.find(([id]) => id === said.get(spot.id).value)?.[1].toLowerCase()) : spot.kind === "park" ? "Skatepark" : spot.p > 0.7 ? "Looks good" : spot.p > 0.45 ? "Maybe" : "Doubtful";
 // The most useful to ask: where the guess is least sure, near you, and not the same kind every time.
 export const toCheck = (at, skipped) => found.filter((one) => one.x && !said.has(one.id) && !skipped.has(one.id)).map((one) => [one, (0.55 - Math.abs(one.p - 0.55)) * Math.exp(-metresBetween(one.at, at) / 1500) * (one.photo != null ? 1.5 : 1)]).sort((a, b) => b[1] - a[1]).map(([one]) => one);

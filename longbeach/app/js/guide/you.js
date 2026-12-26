@@ -1,6 +1,6 @@
 // Stands in for js/guide/you.js of the older skate app. You: what you ride, and for each thing its own short list of ways you like to go.
 // The atlas keeps its garage under its own name ("atlas-garage"). What the older app had is copied once, and that app cannot change it here.
-import { garage, gears, after, rides, felt, network } from "./city.js";
+import { garage, gears, after, myRides, felt, network } from "./city.js";
 import * as store from "../store.js";
 import { GEAR_KINDS, TYPES, feel, describeGear, setType } from "../gear.js";
 import { rideMetres } from "../ride.js";
@@ -16,11 +16,11 @@ export const mode = () => GEAR_KINDS[gear().kind].mode;
 export const ride = (one) => { garage.riding = one.id; open(); saveGear(); };
 export function addGear(kind) { const { mode: way, label, ...specs } = GEAR_KINDS[kind], one = { id: crypto.randomUUID(), kind, name: "My " + label.toLowerCase(), ...specs, sure: [] }; setType(one, Object.keys(TYPES[kind])[0]); gears.push(one); garage.ways[one.id] = first(kind); ride(one); return one; }
 export function removeGear(one) { if (gears.length < 2) return; const at = gears.indexOf(one); gears.splice(at, 1); delete garage.ways[one.id]; if (garage.riding === one.id) ride(gears[Math.min(at, gears.length - 1)]); else saveGear(); }
-export const kilometres = (one) => rides.filter((r) => r.gear === one.id).reduce((s, r) => s + rideMetres(r), 0) / 1000;
+export const kilometres = (one) => myRides().filter((r) => r.gear === one.id).reduce((s, r) => s + rideMetres(r), 0) / 1000;
 export function storyOf(one) {
   const names = new Map(); let rough = null;
   for (const [street, passes] of felt) { const mine = passes.filter((pass) => String(pass.gear).split("~")[0] === one.id), name = network.name(street); if (!mine.length || !name) continue; names.set(name, (names.get(name) ?? 0) + mine.length * network.length[street]); const raw = mine.reduce((s, pass) => s + pass.raw, 0) / mine.length; if (network.length[street] > 40 && (!rough || raw > rough.raw)) rough = { raw, name }; }
-  return { rides: rides.filter((r) => r.gear === one.id).length, most: [...names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, rough: rough?.name ?? null };
+  return { rides: myRides().filter((r) => r.gear === one.id).length, most: [...names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, rough: rough?.name ?? null };
 }
 export const feelings = (one) => [["asphalt", "road", "Asphalt"], ["tiles", "footpath", "Tiles"], ["bricks", "road", "Bricks"], ["cobbles", "road", "Cobbles"]].map(([paving, use, label]) => { const rough = Math.min(10, after.predict(paving, use).value * feel(one)); return [label, rough, rough < 2 ? "glides" : rough < 3.5 ? "rolls well" : rough < 5 ? "hums" : rough < 7 ? "rattles" : "shakes you"]; });
 export { GEAR_KINDS, feel, describeGear };
