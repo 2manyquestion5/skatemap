@@ -140,17 +140,36 @@ const LAND = {
   else if (uSharp < .5 && uLeaves > 0.) c = vec3(dot(c, vec3(.3, .5, .2))) * .8 + .15; }
   diffuseColor.rgb = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * .8 + .12, uDim * .7);`,
 };
+// Every square reads its heights from its own numbers, also on its edges, where the numbers of the neighbour are the same. A detailed square and a rough one do not
+// agree there, so from every edge with a neighbour hangs a strip that closes the gap.
+const STRIP = 25, SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]], FAR_STEPS = 10, NEAR_STEPS = SIDE / index.cell;
 function landMesh(west, north, side, steps, map, kind, box, high) {
-  const n1 = steps + 1, spots = new Float32Array(n1 * n1 * 3), uv = new Float32Array(n1 * n1 * 2), order = new Uint32Array(steps * steps * 6), shape = new T.BufferGeometry(); let o = 0;
-  for (let r = 0, n = 0; r < n1; r++) for (let c = 0; c < n1; c++, n++) { const x = west + (c / steps) * side, z = north + (r / steps) * side; spots.set([x, high(x, z), z], n * 3); uv.set([(x - box[0]) / box[2], (z - box[1]) / box[3]], n * 2); if (r < steps && c < steps) { order.set([n, n + n1, n + 1, n + 1, n + n1, n + n1 + 1], o); o += 6; } }
-  shape.setAttribute("position", new T.BufferAttribute(spots, 3)); shape.setAttribute("uv", new T.BufferAttribute(uv, 2)); shape.setIndex(new T.BufferAttribute(order, 1)); shape.computeVertexNormals();
+  const n1 = steps + 1, rim = SIDES.filter(([i, j]) => squares.has(Math.round(west / side + i) + "_" + Math.round(north / side + j))).map(([i, j]) => Array.from({ length: n1 }, (_, k) => (i ? k * n1 + (i > 0 ? steps : 0) : (j > 0 ? steps * n1 : 0) + k))), all = n1 * n1 + rim.length * n1;
+  const spots = new Float32Array(all * 3), uv = new Float32Array(all * 2), order = new Uint32Array(steps * steps * 6 + rim.length * steps * 12), shape = new T.BufferGeometry(); let o = 0;
+  for (let r = 0, n = 0; r < n1; r++) for (let c = 0; c < n1; c++, n++) { const x = west + (c / steps) * side, z = north + (r / steps) * side; spots.set([x, high(c, r), z], n * 3); uv.set([(x - box[0]) / box[2], (z - box[1]) / box[3]], n * 2); if (r < steps && c < steps) { order.set([n, n + n1, n + 1, n + 1, n + n1, n + n1 + 1], o); o += 6; } }
+  rim.forEach((edge, s) => edge.forEach((n, k) => { const m = n1 * n1 + s * n1 + k; spots.set([spots[n * 3], spots[n * 3 + 1] - STRIP, spots[n * 3 + 2]], m * 3); uv.set([uv[n * 2], uv[n * 2 + 1]], m * 2); if (k < steps) { const b = edge[k + 1]; order.set([n, m, b, b, m, m + 1, n, b, m, b, m + 1, m], o); o += 12; } }));
+  shape.setAttribute("position", new T.BufferAttribute(spots, 3)); shape.setAttribute("uv", new T.BufferAttribute(uv, 2)); shape.setIndex(new T.BufferAttribute(order, 1)); shape.computeVertexNormals(); shape.rim = rim;
   const own = { uKind: { value: kind ?? nothing }, uFall: { value: nothing }, uSharp: { value: kind ? 1 : 0 }, uBox: { value: new T.Vector4(...box) }, ...(kind ? airOf(squareAt(west + 1, north + 1)) : farAir) }, mesh = dress(new T.Mesh(shape), { ...LAND, uniforms: own }, { map }); mesh.receiveShadow = true; mesh.own = own; return mesh;
 }
+// Light on the edges: which way the ground slopes there, from the heights on both sides, so that two squares get the same answer. high(c, r) may be null where nothing is known.
+function lightEdges(shape, steps, side, high) {
+  const n1 = steps + 1, normal = shape.attributes.normal, one = new T.Vector3(), slope = (here, a, b) => (a === null ? (b === null ? 0 : 2 * (here - b)) : b === null ? 2 * (a - here) : a - b);
+  for (let k = 0; k < n1; k++) for (const [c, r] of [[0, k], [steps, k], [k, 0], [k, steps]]) { const here = high(c, r); one.set(slope(here, high(c - 1, r), high(c + 1, r)), (2 * side) / steps, slope(here, high(c, r - 1), high(c, r + 1))).normalize(); normal.setXYZ(r * n1 + c, one.x, one.y, one.z); }
+  shape.rim.forEach((edge, s) => edge.forEach((n, k) => normal.setXYZ(n1 * n1 + s * n1 + k, normal.getX(n), normal.getY(n), normal.getZ(n)))); normal.needsUpdate = true;
+}
+// The height of a point of the detailed grid, counted over the whole city. A point on an edge is in more than one square; any of them will do.
+function known1(c, r) {
+  const i = Math.floor(c / NEAR_STEPS), j = Math.floor(r / NEAR_STEPS);
+  for (const a of c % NEAR_STEPS ? [i] : [i, i - 1]) for (const b of r % NEAR_STEPS ? [j] : [j, j - 1]) { const data = squares.get(a + "_" + b)?.data; if (data) return data.ground[(r - b * NEAR_STEPS) * (NEAR_STEPS + 1) + c - a * NEAR_STEPS] / 20; }
+  return null;
+}
+// A new square also changes the light on the edges of the squares around it.
+function lightAround(one) { for (let i = one.i - 1; i <= one.i + 1; i++) for (let j = one.j - 1; j <= one.j + 1; j++) { const land = squares.get(i + "_" + j)?.land; if (land) lightEdges(land.geometry, NEAR_STEPS, SIDE, (c, r) => known1(i * NEAR_STEPS + c, j * NEAR_STEPS + r)); } }
 // Water that lies under a bridge, where the picture of the ground shows a road.
 export function waterMesh(shape) { const one = new T.DataTexture(new Uint8Array([KIND.water]), 1, 1, T.RedFormat); one.needsUpdate = true; const mesh = dress(new T.Mesh(shape), { ...LAND, uniforms: { uKind: { value: one }, uFall: { value: nothing }, uSharp: { value: 1 }, uBox: { value: new T.Vector4(0, 0, 1, 1) }, uAir: { value: nothing }, uAirOn: { value: 0 } } }, { color: "#4f8091", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); mesh.receiveShadow = true; return mesh; }
 let beyond = null; const farMap = await picture("far.webp"), [tall, wide1] = [farMap.image.height * 8, farMap.image.width * 8];
 for (const [i, j] of index.squares) { const one = { i, j, name: i + "_" + j, x: i * SIDE, z: j * SIDE, cx: (i + 0.5) * SIDE, cz: (j + 0.5) * SIDE, slot: -1, state: "far" }; squares.set(one.name, one); }
-for (const one of squares.values()) { one.far = landMesh(one.x, one.z, SIDE, 10, farMap, null, [BOX[0], BOX[1], wide1, tall], floor); parts.land.add(one.far); }
+for (const one of squares.values()) { const high = (c, r) => ground(one.x + (c / FAR_STEPS) * SIDE, one.z + (r / FAR_STEPS) * SIDE); one.far = landMesh(one.x, one.z, SIDE, FAR_STEPS, farMap, null, [BOX[0], BOX[1], wide1, tall], high); lightEdges(one.far.geometry, FAR_STEPS, SIDE, high); parts.land.add(one.far); }
 { const under = new T.Mesh(new T.CircleGeometry(60000, 64).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: NL ? "#a9b48c" : "#4f7f90" })); let low = 0; for (const v of far.ground) if (v / 20 < low) low = v / 20; under.position.y = NL ? -9 : Math.min(-1.5, low - 0.5); scene.add(under); beyond = under; }
 
 // ---------------------------------------------------------------- trees
@@ -204,7 +223,7 @@ async function wake(one) {
   one.state = "busy"; busy++;
   try {
     const [made, map, kind] = await Promise.all([shape("t/" + one.name + ".bin"), picture("g/" + one.name + ".webp"), picture("k/" + one.name + ".png", true)]);
-    if (flat) { one.state = "far"; map.dispose(); kind.dispose(); return; } one.slot = free.shift(); slots.set(one.slot, one); one.data = made.square; if (photo) one.air = await airFor(one); one.land = landMesh(one.x, one.z, SIDE, SIDE / index.cell, map, kind, [one.x, one.z, SIDE, SIDE], floor); one.land.own.uFall.value = fallMap(one); parts.land.add(one.land); one.far.visible = false;
+    if (flat) { one.state = "far"; map.dispose(); kind.dispose(); return; } one.slot = free.shift(); slots.set(one.slot, one); one.data = made.square; if (photo) one.air = await airFor(one); one.land = landMesh(one.x, one.z, SIDE, NEAR_STEPS, map, kind, [one.x, one.z, SIDE, SIDE], (c, r) => one.data.ground[r * (NEAR_STEPS + 1) + c] / 20); lightAround(one); one.land.own.uFall.value = fallMap(one); parts.land.add(one.land); one.far.visible = false;
     one.house = houseMesh(one, { mesh: made.mesh, data: one.data }); if (one.house) parts.houses.add(one.house); const box = parts.farBoxes.get(one.name); if (box) box.visible = false; treeMeshes(one); lampMeshes(one); one.state = "near"; redraw(4);
     if (one.house) { one.house.own.uGrow.value = 1; }
     if (realOnes.has(one.name)) shape("r/" + one.name + ".bin", "real").then(({ mesh }) => { if (one.state !== "near") return; const better = houseMesh(one, { mesh, data: one.data }); if (!better) return; better.own.uGrow.value = 1; parts.houses.add(better); drop(one.house); one.house = better; remark(one); redraw(3); }).catch(console.error);

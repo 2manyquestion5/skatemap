@@ -120,7 +120,7 @@ export function strip() {
   box.replaceChildren(h("button", { class: "all", "aria-label": says, onclick: () => ui.openTrip() }, h("span", { class: "names" }, names), time), held ? h("button", { class: "goon", onclick: resume }, "Continue") : h("button", { class: "undo", "aria-label": "Undo the last change of your route", title: "Undo", disabled: !book.canUndo, onclick: back }, "↶"), riding ? h("button", { class: "endit", onclick: cancel }, "End route") : h("button", { class: "undo cancel", "aria-label": "Cancel route", title: "Cancel route", onclick: cancel }, "×"));
 }
 // Away with the planned route. Your recorded rides are something else and stay. While you ride, the ride goes on without the route.
-export function cancel() { if (!trip) return; const on = riding; quietly = true; book.clear(); quietly = false; if (on) telling.rerouted(); ui.say(on ? "Route ended. Your ride goes on." : "Route cancelled.", ["Undo", back]); ui.cancelled(); }
+export function cancel() { if (!trip) return; const on = riding; quietly = true; book.clear(); quietly = false; if (on) telling.rerouted(); ui.say(on ? "Route ended. Your journey goes on." : "Route cancelled.", ["Undo", back]); ui.cancelled(); }
 // How far it still is by your own power, or null when a bus or train is in it.
 export const metresLeft = () => { const m = trip?.mine; if (!m || m.vehicles) return null; const all = m.guides[0].stops.at(-1).d || 1; return Math.max(0, m.metres * (1 - done / all)); };
 // While you ride: what is left from where you are. Before that, the whole of it.

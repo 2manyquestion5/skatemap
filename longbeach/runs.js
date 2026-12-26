@@ -8,11 +8,13 @@ import * as W from "./world.js";
 import * as data from "./ridedata.js";
 import * as journey from "./journey.js";
 import * as sharing from "./sharing.js";
+import * as howItWas from "./howitwas.js";
+import * as recording from "./recording.js";
 
 const { CITY, toMap } = W, { metresBetween } = phone; let ui = null, really = null;
 const as = store.read("atlas-rides-as", {}), runs = store.read("atlas-runs", []), keepAs = () => store.keep("atlas-rides-as", as), keepRuns = () => store.keep("atlas-runs", runs);
 export const nameOf = (id) => as[id]?.name || null, kindOf = (id) => as[id]?.as ?? "ride", mine = () => runs.filter((one) => one.city === CITY);
-export const forget = (id) => { delete as[id]; keepAs(); };
+export const forget = (id) => { delete as[id]; keepAs(); howItWas.forget(id); };
 const NEAR = 25, long = (points) => { const out = [0]; for (let k = 1; k < points.length; k++) out.push(out[k - 1] + metresBetween(at(points[k - 1]), at(points[k]))); return out; };
 const clock = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"), dayOf = (t) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
@@ -48,24 +50,35 @@ export function setup(given) {
   PAGES.run = ({ id }) => {
     const run = runs.find((one) => one.id === id); if (!run) return [h("p", {}, "This run is not here any more.")]; W.lines("ring", [run.line.map((p) => toMap(...p))], "#ff1f6b", 5); const all = timesOf(run), best = Math.min(...all.map((one) => one.seconds)), [x, z] = toMap(...run.from);
     const name = h("input", { class: "text", value: run.name, maxlength: 50, "aria-label": "The name of this run", onchange: () => { run.name = name.value.trim() || run.name; keepRuns(); } });
-    return [name, h("p", { class: "soft" }, distance(run.metres) + ". Every ride that goes over it is timed by itself."), all.length ? h("div", {}, [...all].reverse().map((one) => h("button", { class: "item", onclick: () => ui.open({ kind: "ride", id: one.ride.id }) }, h("b", {}, clock(one.seconds)), h("em", {}, one.seconds === best && all.length > 1 ? "your fastest" : ""), h("small", {}, dayOf(one.ride.started) + ", " + ui.rideOn(data.asFixed(one.ride)))))) : h("p", {}, "No ride went all the way over it yet."),
+    return [name, h("p", { class: "soft" }, distance(run.metres) + ". Every journey that goes over it is timed by itself."), all.length ? h("div", {}, [...all].reverse().map((one) => h("button", { class: "item", onclick: () => ui.open({ kind: "ride", id: one.ride.id }) }, h("b", {}, clock(one.seconds)), h("em", {}, one.seconds === best && all.length > 1 ? "your fastest" : ""), h("small", {}, dayOf(one.ride.started) + ", " + ui.rideOn(data.asFixed(one.ride)))))) : h("p", {}, "No journey went all the way over it yet."),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => ui.takeMe({ x, z, name: "the start of " + run.name }) }, "Take me to the start"), h("button", { class: "quiet", onclick: () => { const at1 = runs.indexOf(run); runs.splice(at1, 1); keepRuns(); ui.goBack(); ui.say("Taken away.", ["Undo", () => { runs.splice(at1, 0, run); keepRuns(); ui.render(); }]); } }, "Remove")), h("p", { class: "soft" }, "GPS can be some metres off, so a few seconds more or less say little. Only you see these times.")];
   };
 }
-// On the page of a ride. fresh: you just finished it.
+const dropButton = (ride, text) => ui.h("button", { class: "quiet", onclick: () => { really = ride.id; ui.render(); } }, text);
+const dropAsk = (ride) => { const { h } = ui; return h("div", { class: "why" }, h("b", {}, "Delete it for good? The line and what your phone felt are gone then."), h("div", { class: "row" }, h("button", { class: "main bad", onclick: () => { really = null; ui.dropRide(ride); } }, "Yes, delete it"), h("button", { class: "quiet", onclick: () => { really = null; ui.render(); } }, "Keep it"))); };
+// The first thing after Finish. A thank you, and nothing that you have to do. The rest is behind Tell more, on the page that is also in Your journeys.
+export function finished(ride, page) {
+  const { h } = ui;
+  return [h("h1", {}, "Thanks, enjoy your day."), howItWas.part(ride.id, ui), really === ride.id ? dropAsk(ride) : [h("button", { class: "main", onclick: () => ui.open(null) }, "Done"), h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => { page.fresh = false; ui.render(); } }, "Tell more"), dropButton(ride, "Don’t keep"))],
+    h("p", { class: "soft" }, "Kept on this device, in Your journeys. Only you see it.")];
+}
+// The file for testing the step counter.
+function saveIt(ride) {
+  const { h } = ui; return h("section", {}, h("h2", {}, "For testing"), h("div", { class: "chips" }, h("button", { class: "chip", onclick: () => recording.save(ride).then(({ name, samples }) => ui.say("Saved in your downloads: " + name + "." + (samples ? "" : " Your phone gave no motion with this one, so only the line is in it."))).catch((error) => ui.say("Saving did not work: " + error.message)) }, "Save this recording")),
+    h("p", { class: "soft" }, "A file with everything your phone felt, to test the step counter with. It shows exactly where you went, also where you began and ended. It is never part of Share."));
+}
+// On the page of a journey.
 export function part(ride, page) {
   const { h } = ui, kind = page.as ?? kindOf(ride.id), points = data.asFixed(ride).points, chip = (id, name) => h("button", { class: "chip", "aria-pressed": String(kind === id), onclick: () => { page.as = id; if (id !== "run") { if (id === "ride") delete as[ride.id]; else as[ride.id] = { ...as[ride.id], as: id }; keepAs(); } ui.render(); } }, name), out = [];
-  const drop = h("button", { class: "quiet", onclick: () => { really = ride.id; ui.render(); } }, page.fresh ? "Don’t keep" : "Delete this ride");
-  const ask = h("div", { class: "why" }, h("b", {}, "Delete it for good? The line and what your phone felt are gone then."), h("div", { class: "row" }, h("button", { class: "main bad", onclick: () => { really = null; ui.dropRide(ride); } }, "Yes, delete it"), h("button", { class: "quiet", onclick: () => { really = null; ui.render(); } }, "Keep it")));
-  if (page.fresh) out.push(h("section", { class: "kept" }, h("div", { class: "know" }, h("b", {}, "Kept on this device"), really === ride.id ? "" : drop, h("small", {}, "Nobody else sees it, unless you share it yourself.")), really === ride.id ? ask : null));
+  out.push(howItWas.part(ride.id, ui));
   for (const [run, times] of ridden(ride)) out.push(h("button", { class: "item", onclick: () => ui.open({ kind: "run", id: run.id }) }, h("b", {}, run.name), h("em", {}, clock(Math.min(...times))), h("small", {}, "Your run, " + distance(run.metres))));
-  const what = h("section", {}, h("h2", {}, "What was it?"), h("div", { class: "chips" }, chip("ride", "Just a ride"), chip("route", "A route"), chip("run", "A run"))); out.push(what);
+  const what = h("section", {}, h("h2", {}, "What was it?"), h("div", { class: "chips" }, chip("ride", "Just a journey"), chip("route", "A route"), chip("run", "A run"))); out.push(what);
   if (kind === "route") { const name = h("input", { class: "text", value: nameOf(ride.id) ?? "", maxlength: 50, placeholder: "Give it a name", "aria-label": "The name of this route", onchange: () => { as[ride.id] = { as: "route", name: name.value.trim() }; keepAs(); } }); what.append(h("div", { class: "asks" }, name, h("div", { class: "row" }, h("button", { class: "main", onclick: () => again(ride) }, "Do it again"), h("button", { class: "quiet", onclick: () => file(ride) }, "Share the route")), h("p", { class: "soft" }, "Sharing makes a file for any map app, without the first and last " + sharing.HIDDEN + " m and without the time."))); }
   if (kind === "run" && points.length > 5) {
     const sum = long(points), all = sum.at(-1), from = page.from ?? 0, to = page.to ?? 100, k = Math.max(0, sum.findIndex((d) => d >= (all * from) / 100)), last = sum.findIndex((d) => d >= (all * to) / 100 - 0.01), end = last < 0 ? points.length - 1 : last, some = points.slice(k, end + 1), metres = sum[end] - sum[k]; if (some.length > 1) setTimeout(() => W.lines("ring", [some.map((p) => toMap(...at(p)))], "#ff1f6b", 5), 0);
     const slide = (label, key, value) => ui.slide(label, value, 0, 100, 1, (v) => distance((all * v) / 100), (v) => { page[key] = +v; if ((page.to ?? 100) - (page.from ?? 0) < 2) page[key] = key === "from" ? Math.max(0, (page.to ?? 100) - 2) : Math.min(100, (page.from ?? 0) + 2); ui.render(); }), name = h("input", { class: "text", value: page.run ?? "", maxlength: 50, placeholder: "Give it a name", "aria-label": "The name of this run", oninput: () => { page.run = name.value; } });
     what.append(h("div", { class: "asks" }, h("p", { class: "soft" }, "Choose the stretch that you want to do again. It is pink on the map."), slide("From", "from", from), slide("Until", "to", to), name, h("button", { class: "main", disabled: metres < 100 || some.length < 5, onclick: () => { const line = some.map(at), xs = line.map((p) => p[0]), ys = line.map((p) => p[1]), half = sum[k] + metres / 2, run = { id: crypto.randomUUID(), city: CITY, name: page.run?.trim() || "Run of " + distance(metres), from: line[0], to: line.at(-1), middle: at(points[sum.findIndex((d) => d >= half)]), line, metres, box: [Math.min(...xs) - 0.0005, Math.min(...ys) - 0.0005, Math.max(...xs) + 0.0005, Math.max(...ys) + 0.0005], made: new Date().toISOString().slice(0, 10) }; runs.push(run); keepRuns(); delete page.as; ui.open({ kind: "run", id: run.id }); } }, metres < 100 ? "Choose at least 100 m" : "Save this run of " + distance(metres))));
   }
-  if (!page.fresh) out.push({ last: really === ride.id ? ask : h("div", {}, drop) }); return out;
+  out.push({ last: [saveIt(ride), really === ride.id ? dropAsk(ride) : h("div", {}, dropButton(ride, "Delete this journey"))] }); return out;
 }
 export const title = (ride) => nameOf(ride.id), length = rideMetres;

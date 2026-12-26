@@ -5,7 +5,7 @@ Open-Meteo.com, CC BY 4.0, free for sites without advertising. Only the middle o
 
 import json
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 LIVE = Path(__file__).parent.parent / "live"
@@ -42,10 +42,12 @@ def buoy(text):
     return None
 
 
+# With date=today NOAA leaves out the range and stops at midnight. So four days from yesterday, by the winter time of California.
+yesterday = (datetime.now(timezone(timedelta(hours=-8))) - timedelta(days=1)).strftime("%Y%m%d")
 for city, (where, station, near) in SEAS.items():
     found = {"waves": None, "tides": None, "buoy": None}
     for key, address, read in (("waves", f"https://marine-api.open-meteo.com/v1/marine?{where}&hourly={WAVES}&forecast_days=2&timezone=America%2FLos_Angeles", lambda body: json.loads(body)["hourly"]),
-                               ("tides", f"https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=today&range=72&station={station}&product=predictions&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=metric&format=json", lambda body: json.loads(body)["predictions"]),
+                               ("tides", f"https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date={yesterday}&range=96&station={station}&product=predictions&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=metric&format=json", lambda body: json.loads(body)["predictions"]),
                                ("buoy", near and f"https://www.ndbc.noaa.gov/data/realtime2/{near}.txt", lambda body: buoy(body.decode()))):
         try:
             found[key] = read(ask(address)) if address else None

@@ -19,10 +19,10 @@ export function setup(given) {
   PAGES.pocket = () => {
     const gear = you.gear(), stance = store.read("stance", null), set = (value) => { if (value === gear.phone) delete gear.phone; else gear.phone = value; you.saveGear(); ui.changed({ carried: gear.phone ?? null }); ui.render(); };
     const one = (value, label, more = {}) => h("button", { ...more, "aria-pressed": String(gear.phone === value), onclick: () => set(value) }, label);
-    return [h("div", {}, h("h1", {}, "Where is your phone?"), h("p", { class: "soft" }, "While you are on " + gear.name + ". A street shakes a pocket otherwise than a holder, so this helps to learn from your rides.")),
+    return [h("div", {}, h("h1", {}, "Where is your phone?"), h("p", { class: "soft" }, "While you are on " + gear.name + ". A street shakes a pocket otherwise than a holder, so this helps to learn from your journeys.")),
       h("div", { class: "pants" }, Object.entries(PANTS).map(([side, pockets]) => h("figure", {}, pants(side), pockets.map((pocket, k) => one(pocket, k ? "R" : "L", { class: k ? "right" : "left", "aria-label": upper(pocket) })), h("figcaption", {}, side === "front" ? "Front" : "Back")))),
       h("div", { class: "chips" }, elsewhere(gear).map(([value, label]) => one(value, label, { class: "chip" }))),
       BOARDS.includes(gear.kind) ? h("section", {}, h("h2", {}, "Which foot is in front?"), h("div", { class: "chips" }, [["regular", "Left (regular)"], ["goofy", "Right (goofy)"]].map(([value, label]) => h("button", { class: "chip", "aria-pressed": String(stance === value), onclick: () => { store.keep("stance", value); ui.changed({ stance: value }); ui.render(); } }, label))), h("p", { class: "soft" }, legSays(gear.phone, stance))) : null,
-      gear.phone ? null : h("p", { class: "soft" }, "Not known yet. Then your rides are saved with “not known”, and nothing is made up."), h("button", { class: "main", onclick: ui.done }, "Done")];
+      gear.phone ? null : h("p", { class: "soft" }, "Not known yet. Then your journeys are saved with “not known”, and nothing is made up."), h("button", { class: "main", onclick: ui.done }, "Done")];
   };
 }
