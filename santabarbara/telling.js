@@ -1,6 +1,7 @@
 // Stories: small dots on the map that grow when you come close. And the voice, which tells directions first and stories after that.
 // Where you are is only compared with the stories here in this page. It is never saved and never sent, so only voices that live on the device itself may speak.
 
+import { sound } from "./pictures.js";
 import { CITY, NL, ROOT, toMap, inside, height } from "./world.js";
 import { network } from "./app/js/guide/city.js";
 
@@ -85,8 +86,7 @@ export function passed(points) { const line = points.map((p) => toMap(p.lng, p.l
 // ================================================================ the voice
 
 const MODES = ["off", "way", "all"], synth = globalThis.speechSynthesis ?? null; export const SAYS = { off: "Off", way: "Directions", all: "Directions and stories" }; export let mode = "off";
-const WAVES = { off: "M4 9.500h3.500L12 5.500v13l-4.500-4H4zM16 9.500l5 5M21 9.500l-5 5", way: "M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9a4 4 0 0 1 0 6", all: "M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" };
-function look() { const one = $("sound"); one.dataset.state = mode; one.title = "Sound: " + SAYS[mode].toLowerCase(); one.setAttribute("aria-label", one.title); one.querySelector("path").setAttribute("d", WAVES[mode]); }
+function look() { const one = $("sound"); one.dataset.state = mode; one.title = "Sound: " + SAYS[mode].toLowerCase(); one.setAttribute("aria-label", one.title); one.replaceChildren(sound(mode)); }
 // Voices that work over the internet would get your streets and stories, so they are left out.
 const voice = (lang) => { const all = (synth?.getVoices() ?? []).filter((v) => v.localService && v.lang.toLowerCase().startsWith(lang)); return all.find((v) => v.default) ?? all.find((v) => /us|gb|nl/i.test(v.lang.slice(2))) ?? all[0] ?? null; };
 export function setMode(next) { mode = next; ui.keep("sound", next); look(); if (next === "off") hush(); else if (next === "way" && telling) hush(); const none = next !== "off" && !voice("en"); ui.say(none ? "Sound: " + SAYS[next].toLowerCase() + ". But this browser has no English voice of its own, so it stays quiet." : "Sound: " + SAYS[next].toLowerCase()); if (next !== "off" && !none) { const wake = new SpeechSynthesisUtterance(" "); wake.volume = 0; synth.speak(wake); } ui.changed(); }
@@ -129,7 +129,7 @@ export function moved(x, z, speed, way = null, flying = false) {
   if (!got || state.off) { one = list.filter((s) => !s.about && !heard.has(s.id) && !state.told.has(s.id) && off(s, x, z) < reachOf(s)).sort((a, b) => off(a, x, z) - off(b, x, z))[0] ?? null; side = undefined; }
   hold = busy; clearTimeout(holdFor); if (!hold && job?.story && !synth?.speaking) next(); else if (hold && !flying) holdFor = setTimeout(() => { hold = false; if (job?.story && !synth?.speaking) next(); }, 40000);
   if (one && mode === "all" && !busy && !job && voice("en")) { state.told.add(one.id); tellStory(one, side); state.near = one; } else if (one) state.near = one; else if (state.near && !telling && off(state.near, x, z) > reachOf(state.near) + 25) state.near = null;
-  const words = ahead ? (ahead.d - state.d > 18 ? Math.round((ahead.d - state.d) / 10) * 10 + " m: " : "Now: ") + turnText(ahead) : got && state.off > 3 ? "You left the line" : got && state.there && !way.part ? "You are there" : null; glance(words, state.near);
+  const words = ahead ? (ahead.d - state.d > 18 ? (ahead.d - state.d >= 995 ? ((ahead.d - state.d) / 1000).toFixed(1) + " km: " : Math.round((ahead.d - state.d) / 10) * 10 + " m: ") : "Now: ") + turnText(ahead) : got && state.off > 3 ? "You left the route" : got && state.there && !way.part ? "You are there" : null; glance(words, state.near);
   if (flying) { const now = telling ?? got?.stories.find((s) => state.d > s.d - 45 && state.d < s.d + 35)?.one ?? null, turn = !now && ahead && ahead.d - state.d < 60 ? ahead : null; card(now, turn); return now ? (telling ? 0.05 : Math.min(0.5, 80 / (3.2 + (now.what + now.tell).length / 16) / 26)) : turn ? 0.6 : 1; }
   return 1;
 }

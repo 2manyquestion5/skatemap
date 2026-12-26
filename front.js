@@ -1,2 +1,2 @@
-// The skate app was here before. Its shared links, and the app on somebody's home screen, still go to the skate app.
-if (/^#(way|spot)=/.test(location.hash) || matchMedia("(display-mode: standalone)").matches || navigator.standalone) location.replace("skate.html" + location.hash);
+// The first skate app was here before. Links to a route or a spot that somebody shared then still open there.
+if (/^#(way|spot)=/.test(location.hash)) location.replace("skate.html" + location.hash);

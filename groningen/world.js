@@ -242,7 +242,7 @@ export async function setPhoto(on) {
 // A line in small steps, with a height for each: on a bridge along with the deck.
 function dense(line, step) { const out = [line[0]]; for (let k = 0; k + 1 < line.length; k++) { const [a, b] = line[k], [c, d] = line[k + 1], n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / step)); for (let q = 1; q <= n; q++) out.push([mix(a, c, q / n), mix(b, d, q / n)]); } return out; }
 const heightsOf = (some) => (leveled && !flat ? leveled(some) : some.map(([x, z]) => floor(x, z)));
-function stirred() { for (const [key, about] of [...asked1]) lines(key, ...about); if (paintedList) paintStreets(paintedList); }
+function stirred() { for (const [key, about] of [...asked1]) lines(key, ...about); for (const [key, about] of [...filledIn]) fill(key, ...about); if (paintedList) paintStreets(paintedList); }
 const asked1 = new Map(); let paintedList = null, painted = null; const broad = { value: 6 };
 export function paintStreets(list) {
   paintedList = list?.length ? list : null;
@@ -269,7 +269,26 @@ export function lines(key, list, colour = "#ff4fa3", wide = 3, high = 0.6, flat 
   if (list?.length) asked1.set(key, [list, colour, wide, high, flat]); else asked1.delete(key);
   const old = drawn.get(key); if (old) { parts.over.remove(old); old.geometry.dispose(); old.material.dispose(); drawn.delete(key); }
   if (list?.length) { const spots = []; for (const line of list) { const some = dense(line, 8), ys = flat === null ? heightsOf(some) : some.map(() => flat); for (let k = 0; k + 1 < some.length; k++) { const [a, b] = some[k], [c, d] = some[k + 1], size = Math.hypot(c - a, d - b); if (!size) continue; const u = ((d - b) / size) * wide * 0.5, v = ((a - c) / size) * wide * 0.5, y = ys[k] + high, Y = ys[k + 1] + high; spots.push(a - u, y, b - v, a + u, y, b + v, c + u, Y, d + v, a - u, y, b - v, c + u, Y, d + v, c - u, Y, d - v); } }
-    const one = new T.BufferGeometry(); one.setAttribute("position", new T.Float32BufferAttribute(spots, 3)); const mesh = new T.Mesh(one, new T.MeshBasicMaterial({ color: colour, side: T.DoubleSide, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, depthWrite: false, fog: false })); mesh.layers.set(1); mesh.renderOrder = 3; parts.over.add(mesh); drawn.set(key, mesh); } redraw();
+    const one = new T.BufferGeometry(); one.setAttribute("position", new T.Float32BufferAttribute(spots, 3)); const mesh = new T.Mesh(one, new T.MeshBasicMaterial({ color: colour, side: T.DoubleSide, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, depthWrite: false, fog: false })); mesh.layers.set(1); mesh.renderOrder = { "whole-edge": 2.42, whole: 2.44, tripedge: 2.5 }[key] ?? 3; parts.over.add(mesh); drawn.set(key, mesh); } redraw();
+}
+// A see-through colour over an area: [[ring, hole, ...], ...]. Water lies flat, other ground is followed in small squares. Nothing behind a building.
+const filledIn = new Map(), spread = new Map();
+export function fill(key, shapes, colour = "#2a2cff", level = false) {
+  if (shapes?.length) filledIn.set(key, [shapes, colour, level]); else filledIn.delete(key); const old = spread.get(key); if (old) { parts.over.remove(old); old.geometry.dispose(); old.material.dispose(); spread.delete(key); } if (!shapes?.length) return redraw();
+  const spots = [], inside = (ring, x, z) => { let yes = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) yes = !yes; } return yes; };
+  for (const [ring, ...holes] of shapes) {
+    const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]), a = Math.min(...xs), b = Math.min(...zs), c = Math.max(...xs), d = Math.max(...zs);
+    let whole1 = 0; for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) whole1 += ring[j][0] * ring[k][1] - ring[k][0] * ring[j][1]; const wideWater = level && Math.abs(whole1) / 2 > 20000 && Math.abs(whole1) / 2 > 0.3 * (c - a) * (d - b); if (flat || level && !wideWater) { const all = [ring, ...holes].map((one) => one.map(([x, z]) => new T.Vector2(x, z))), points = all.flat(); let cut = []; try { cut = T.ShapeUtils.triangulateShape(all[0], all.slice(1)); } catch { continue; } const low = flat ? 0 : [...ring].map(([x, z]) => floor(x, z)).sort((p, q) => p - q)[Math.floor(ring.length / 8)] + 0.35; for (const three of cut) for (const n of three) spots.push(points[n].x, low, points[n].y); continue; }
+    const s = Math.max(5, Math.sqrt(((c - a) * (d - b)) / (level ? 12000 : 3600))), high = new Map(), at = (i, j) => { const n = i + "_" + j; if (!high.has(n)) high.set(n, floor(a + i * s, b + j * s) + 0.5); return high.get(n); };
+    for (let i = 0; a + i * s < c; i++) for (let j = 0; b + j * s < d; j++) { const x = a + (i + 0.5) * s, z = b + (j + 0.5) * s; if (!inside(ring, x, z) || holes.some((hole) => inside(hole, x, z))) continue; const [p, q, r, t] = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([u, v]) => [a + u * s, at(u, v), b + v * s]); spots.push(...p, ...q, ...r, ...p, ...r, ...t); }
+  }
+  const one = new T.BufferGeometry(); one.setAttribute("position", new T.Float32BufferAttribute(spots, 3)); const mesh = new T.Mesh(one, new T.MeshBasicMaterial({ color: colour, side: T.DoubleSide, transparent: true, opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, depthWrite: false, fog: false })); mesh.layers.set(1); mesh.renderOrder = 2.4; parts.over.add(mesh); spread.set(key, mesh); redraw();
+}
+// Water comes from a picture of small squares, so its banks have teeth. This takes the middle of every short step, and then leaves out the points that lie almost on a straight line.
+export function straight(teeth, off = 1.8) {
+  if (teeth.length < 9) return teeth; const ring = teeth.flatMap((p, k) => { const q = teeth[(k + 1) % teeth.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) < 14 ? [[(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]] : [p, q]; }), keep = new Uint8Array(ring.length), far1 = ring.reduce((best, p, k) => (Math.hypot(p[0] - ring[0][0], p[1] - ring[0][1]) > Math.hypot(ring[best][0] - ring[0][0], ring[best][1] - ring[0][1]) ? k : best), 0), todo = [[0, far1], [far1, ring.length]]; keep[0] = keep[far1] = 1;
+  while (todo.length) { const [a, b] = todo.pop(), [ax, az] = ring[a], [bx, bz] = ring[b % ring.length], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1; let most = off, at = -1; for (let k = a + 1; k < b; k++) { const d = Math.abs((ring[k][0] - ax) * dz - (ring[k][1] - az) * dx) / l; if (d > most) { most = d; at = k; } } if (at > 0) { keep[at] = 1; todo.push([a, at], [at, b]); } }
+  const out = ring.filter((_, k) => keep[k]); return out.length > 3 ? out : ring;
 }
 export const circle = (x, z, r) => [Array.from({ length: 49 }, (_, k) => [x + Math.cos((k / 48) * 6.2832) * r, z + Math.sin((k / 48) * 6.2832) * r])];
 const names = new Map(); export async function about(one) { if (!names.has(one.name)) names.set(one.name, need("i/" + one.name + ".json").then((r) => r.json())); return names.get(one.name); }

@@ -12,7 +12,7 @@ In this folder:
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Then open http://localhost:8000 for the cities, or http://localhost:8000/skate.html for the skate app. A phone only gives a website its GPS and motion sensor over https,
+Then open http://localhost:8000 for the cities. The first skate app is still at http://localhost:8000/skate.html, but no page links to it any more. A phone only gives a website its GPS and motion sensor over https,
 so recording on a phone works once the site is on GitHub Pages (or another https address).
 
 The first app is still there as `old.html`, until the new one has done a real ride. Both use the same saved data.
@@ -20,10 +20,10 @@ The first app is still there as `old.html`, until the new one has done a real ri
 ## The city atlas
 
 The front page (`index.html`, `front.css`, `front.js`) asks which city you want to see: `/groningen/`, `/longbeach/` or `/santabarbara/`, each a 3D map of the whole city.
-All three are made by a program, so do not change files in those folders by hand. The atlas shares your garage and rides
-with the skate guide, in the same browser. Heights and roofs are measured; windows, doors, wall colours and leaves are drawn or estimated, and
+All three are made by a program, so do not change files in those folders by hand. The atlas has its own garage: what you had in the
+first skate app is copied once. Your rides are the same in both, in the same browser. Heights and roofs are measured; windows, doors, wall colours and leaves are drawn or estimated, and
 the page says so. The weather comes with the site, four times an hour. Data: 3DBAG (tudelft3d and 3DGI, CC BY 4.0), BAG and BGT (Kadaster), AHN,
-Gemeente Groningen (CC BY 4.0), Beeldmateriaal Nederland (CC BY 4.0), U.S. Geological Survey, USDA NAIP, City of Long Beach, OVapi, NDW, Santa Barbara MTD, Long Beach Transit, OpenStreetMap contributors (ODbL), Open-Meteo.com (CC BY 4.0).
+Gemeente Groningen (CC BY 4.0), Beeldmateriaal Nederland (CC BY 4.0), U.S. Geological Survey, USDA NAIP, City of Long Beach, OVapi, NDW, Santa Barbara MTD, Long Beach Transit, OpenStreetMap contributors (ODbL), Open-Meteo.com (CC BY 4.0), NOAA (tides and a wave buoy).
 
 ## What stays private
 

@@ -32,6 +32,10 @@ export const FROM = {
   pdok: ["Aerial photo: Beeldmateriaal Nederland, through PDOK", "https://www.pdok.nl/introductie/-/article/pdok-luchtfoto-rgb-open-", "CC BY 4.0"],
   commons: ["Wikimedia Commons, photos", "https://commons.wikimedia.org", "each photo has its own open licence, shown under it"],
   panoramax: ["Panoramax, photos from the street", "https://panoramax.xyz", "each photo has its own open licence, shown under it"],
+  "meteo-sea": ["Open-Meteo.com, waves", "https://open-meteo.com/en/docs/marine-weather-api", "CC BY 4.0, for use that is not commercial"],
+  tides: ["NOAA, tides", "https://tidesandcurrents.noaa.gov", "public domain"],
+  buoy: ["NOAA, buoy 46256, Long Beach Channel", "https://www.ndbc.noaa.gov/station_page.php?station=46256", "public domain"],
+  breakwater: ["U.S. Army Corps of Engineers, study of East San Pedro Bay", "https://longbeach.gov/globalassets/city-manager/media-library/documents/tidelands/ecosystem-study/905banalysis_final", "public report, on the site of the city"],
   meteo: ["Open-Meteo.com, weather", "https://open-meteo.com", "CC BY 4.0"],
 };
 export const HERE = {

@@ -43,7 +43,7 @@ const LOWER = { open: 0, unknown: 1.5, soon: 3, closed: 10 };
 
 // What people mostly want first. Only the order follows from it, never the names.
 export const FIRST = { toilet: "now", water: "now", food: "least", coffee: "least", shop: "end", groceries: "end" };
-const WHY = { now: "First, because you get there soonest.", least: "First, because it adds the least to your way.", end: "First, because then you do not have to carry it far." };
+const WHY = { now: "First, because you get there soonest.", least: "First, because it adds the least to your route.", end: "First, because then you do not have to carry it far." };
 export const NAMES = { now: "Now", least: "Shortest detour", end: "On arrival" };
 // all: [{ p, seconds, metres, comes, state, toEnd }]. Gives { picks: [{ one, names, why }], rest }. A place that wins twice is shown once, with both names.
 export function choose(all, subject) {

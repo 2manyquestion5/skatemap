@@ -43,7 +43,7 @@ export const start = () => requestAnimationFrame((now) => { last = now; frame(no
 
 export const eye = { x: 0, z: 0, far: 900, turn: 0.5, tilt: 0.75 };          // turn and tilt in radians; tilt 0 is flat, half pi straight down
 export const goal = { ...eye };
-let floor = () => 0, bounds = [-2000, -2000, 2000, 2000]; const NEAREST = 14, FURTHEST = 16000;
+let floor = () => 0, bounds = [-2000, -2000, 2000, 2000]; const NEAREST = 14, FURTHEST = innerWidth <= 640 ? 26000 : 16000;      // a narrow screen needs more room above a long street
 let lifted = null; export const lift = (y) => { lifted = y ?? null; };   // flying along over a bridge
 export function setFloor(action, box) { floor = action; bounds = box; }
 const hold = (one) => { one.x = clamp(one.x, bounds[0], bounds[2]); one.z = clamp(one.z, bounds[1], bounds[3]); one.far = clamp(one.far, NEAREST, FURTHEST); one.tilt = clamp(one.tilt, 0.12, 1.55); };
@@ -105,11 +105,13 @@ canvas.addEventListener("pointermove", (event) => {
   fingers.set(event.pointerId, { x: event.clientX, y: event.clientY }); hold(goal); redraw();
 });
 let clicked = 0;
+// A page that opens under your finger must not get the click that the browser sends after a tap on the map.
+const onlyMap = () => { const stop = (e) => { if (e.target !== canvas) { e.stopPropagation(); e.preventDefault(); } off(); }, off = () => { removeEventListener("click", stop, true); removeEventListener("pointerdown", off, true); }; addEventListener("click", stop, true); addEventListener("pointerdown", off, true); setTimeout(off, 700); };
 const up = (event) => {
   letGo(event.type === "pointercancel" || (event.pointerType === "mouse" && moved <= 5));
   if (!fingers.delete(event.pointerId) || event.type === "pointercancel" || moved > 5 || held.button !== 0) return;
   if (event.timeStamp - clicked < 320) { clicked = 0; return onDouble(event.clientX, event.clientY); }
-  clicked = event.timeStamp; onClick(event.clientX, event.clientY);
+  clicked = event.timeStamp; if (event.pointerType !== "mouse") onlyMap(); onClick(event.clientX, event.clientY);
 };
 canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up); canvas.addEventListener("pointerleave", () => onHover(-1, -1));
 export function zoom(times, px = innerWidth / 2, py = innerHeight / 2) {
