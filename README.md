@@ -22,7 +22,8 @@ The first app is still there as `old.html`, until the new one has done a real ri
 The front page (`index.html`, `front.css`, `front.js`) asks which city you want to see: `/groningen/`, `/longbeach/` or `/santabarbara/`, each a 3D map of the whole city.
 All three are made by a program, so do not change files in those folders by hand. The atlas has its own garage: what you had in the
 first skate app is copied once. Your rides are the same in both, in the same browser. Heights and roofs are measured; windows, doors, wall colours and leaves are drawn or estimated, and
-the page says so. The weather comes with the site, four times an hour. Data: 3DBAG (tudelft3d and 3DGI, CC BY 4.0), BAG and BGT (Kadaster), AHN,
+the page says so. The weather comes with the site. GitHub is asked for it four times an hour, but in practice
+it came every four to eight hours (23 to 26 December 2026). When it is older than an hour, the atlas shows the hour of now out of the forecast and says so. Data: 3DBAG (tudelft3d and 3DGI, CC BY 4.0), BAG and BGT (Kadaster), AHN,
 Gemeente Groningen (CC BY 4.0), Beeldmateriaal Nederland (CC BY 4.0), U.S. Geological Survey, USDA NAIP, City of Long Beach, OVapi, NDW, Santa Barbara MTD, Long Beach Transit, OpenStreetMap contributors (ODbL), Open-Meteo.com (CC BY 4.0), NOAA (tides and a wave buoy).
 
 ## What stays private
@@ -86,8 +87,8 @@ crossing, great, map, other), `bad` (1 to 3), `ground` (a word from `harvester/w
 
 ## Rain, wind and roadworks
 
-`.github/workflows/site.yml` puts the site online and fetches these every quarter of an hour (`.github/live.py`), so that a phone only talks to
-this site. It needs Settings, Pages, Source: GitHub Actions. Without it the app works the same, but says nothing about the weather.
+`.github/workflows/site.yml` puts the site online and fetches these (`.github/live.py`), so that a phone only talks to
+this site. It is planned every quarter of an hour, but GitHub often skips it for hours. It needs Settings, Pages, Source: GitHub Actions. Without it the app works the same, but says nothing about the weather.
 
 ## City data
 
