@@ -15,13 +15,15 @@ export function find(list, { names = [], x, z, ring = null, close = true }) {
 }
 const year = (text) => { const m = /(\d{4})-(\d\d)-(\d\d)/.exec(text ?? ""); return m ? new Date(+m[1], m[2] - 1, +m[3], 12).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : /(1[89]|20)\d\d/.exec(text ?? "")?.[0] ?? "date not known"; };
 
+// own: true shows the button for your own photo, "top" only the ones you have. The button is then in add(), further down.
+export const add = (about) => { const ref = about.ref ?? shots.placeRef(about), also = [shots.placeRef(about)]; return shots.of(ref, ...also).length ? null : shots.row({ ref, also, label: "Add your photo" }); };
 export function part(about, own = true) {
   const { h } = ui, box = h("section", { class: "photos", hidden: true }), ref = about.ref ?? shots.placeRef(about);
   const draw = async () => {
     const list = await all(), got = find(list, about), out = [];
     if (got) { const p = got.photo, img = h("img", { src: ROOT + "p/" + p.p + ".webp", alt: got.exact ? "Photo of " + (about.names?.find(Boolean) ?? "this place") : "Photo of the street close by", loading: "lazy", decoding: "async", onerror: () => fig.remove() }), fig = h("figure", {}, img, h("figcaption", {}, got.exact ? null : h("b", {}, "Close to here, " + got.metres + " m away. "), "Photo: " + p.by + ", " + year(p.when) + ", ", p.licurl ? h("a", { href: p.licurl.replace(/^http:/, "https:"), target: "_blank", rel: "noreferrer noopener" }, p.lic) : p.lic, ". ", h("a", { href: p.u, target: "_blank", rel: "noreferrer noopener" }, "The photo"))); out.push(fig); }
     // Your own ones belong to the thing itself. They stay on this device until you share them.
-    if (own) out.push(shots.row({ ref, also: [shots.placeRef(about)], label: "Add your photo", again: draw }));
+    if (own === true || own === "top" && shots.of(ref, shots.placeRef(about)).length) out.push(shots.row({ ref, also: [shots.placeRef(about)], label: "Add your photo", again: own === "top" ? undefined : draw }));
     box.replaceChildren(...out); box.hidden = !out.length;
   }; draw().catch(console.error); return box;
 }

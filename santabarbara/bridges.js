@@ -74,6 +74,8 @@ function build(kept) {
   const spots = []; for (const [p, order] of kept.wet) for (const n of order) spots.push(p[n * 3], p[n * 3 + 1], p[n * 3 + 2]); if (spots.length) { const pond = new T.BufferGeometry(); for (let k = 0; k < spots.length; k += 9) { const [ax, , az, bx, , bz, cx, , cz] = spots.slice(k, k + 9); if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) for (let q = 0; q < 3; q++) [spots[k + 3 + q], spots[k + 6 + q]] = [spots[k + 6 + q], spots[k + 3 + q]]; } pond.setAttribute("position", new T.Float32BufferAttribute(spots, 3)); pond.setAttribute("normal", new T.Float32BufferAttribute(Float32Array.from(spots, (_, k) => (k % 3 === 1 ? 1 : 0)), 3)); pond.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array((spots.length / 3) * 2), 2)); wet = waterMesh(pond); parts.over.add(wet); }
 }
 // In the photo view the bridges are in the photo already.
+// In the photo the decks are not drawn. You see their top there all the same, because it is in the picture.
+export const flat = () => !mesh?.visible;
 let seen = true; export const see = (yes) => { seen = yes; for (const one of [mesh, wet]) if (one) one.visible = yes; redraw(3); };
 export async function load() {
   try {

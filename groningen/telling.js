@@ -21,18 +21,40 @@ export async function setup(given) {
 
 // ================================================================ the page of a story, and the way to it from a place
 
-function story({ id }) {
-  const { h } = ui, one = byId(id); if (!one) return [h("p", {}, "Still loading.")]; hear(one); const day = new Date(one.read + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const listen = h("button", { class: "quiet", onclick: () => { if (telling === one) hush(); else listenTo(one); } }, telling === one ? "Stop" : "Listen");
-  return [h("div", {}, h("h1", {}, one.n), h("p", { class: "soft" }, one.what)), one.gone ? h("p", { class: "soft note" }, "This is gone. You will not see it any more.") : one.was ? h("p", { class: "soft note" }, "The building is still there, but not what the story is about.") : one.about ? h("p", { class: "soft note" }, "The exact spot is not known. The dot is somewhere in this part of the city.") : null,
-    h("p", { class: "telling" }, one.tell), ui.go(one), h("div", { class: "row" }, listen), h("details", {}, h("summary", {}, "How do we know this?"), h("div", {}, h("p", {}, "We read it here: ", h("a", { href: one.src.url, target: "_blank", rel: "noreferrer noopener" }, one.src.by), "."), h("blockquote", { lang: NL && /Dutch/.test(one.src.by) ? "nl" : "en" }, "“" + one.quote + "”"), h("p", { class: "soft" }, "Read on " + day + " and told in our own words." + (/Wikipedia/.test(one.src.by) ? " Text of Wikipedia: CC BY-SA 4.0." : "")))), ui.hoodLine(one.x, one.z)];
+// What a story is about is written down in stories/<city>.json as "on": one building, place, park, water, street, bridge, neighborhood, tree or thing on the map.
+// Every link was looked up once, and tests/atlas3_stories.py checks them again. A story that is not sure has no "on" and stays on its own spot.
+const holds = (ring, x, z) => { let yes = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) yes = !yes; } return yes; };
+const FITS = { house: (on, { ring }) => !!on.house && holds(ring, ...toMap(...on.house)), place: (on, { o }) => !!on.places?.includes(o), park: (on, { o }) => !!on.park && on.park === o, water: (on, { holds: inIt }) => !!on.water && inIt(...toMap(...on.water)), hood: (on, { name }) => !!on.hood && on.hood === name,
+  street: (on, { name, deck }) => !!on.street && on.street === name || !!on.bridge && on.bridge === deck, spot: (on) => !!on.spot, tree: (on, { x, z }) => !!on.tree && ((p) => Math.hypot(p[0] - x, p[1] - z) < 8)(toMap(...on.tree)), find: (on, { name }) => !!on.find && on.find === name };
+const REACH = { spot: 60, find: 60, street: 900 };
+export const on = (kind, thing) => list.filter((one) => one.on && (!REACH[kind] || off(one, thing.x, thing.z) < REACH[kind]) && FITS[kind](one.on, thing));
+// The story that gives a building its name, when the map has none: not one about what was there, or about something in it.
+export const lead = (some) => some.find((one) => !one.gone && !one.was && !one.on?.part) ?? null;
+
+const LONG = 420, sentences = (text) => text.split(/(?<=[.!?]) (?=[A-Z0-9“"])/);
+// Whole sentences, and Read more only when it is long.
+function words(one) { const { h } = ui; if (one.tell.length <= LONG) return h("p", { class: "telling" }, one.tell); const all = sentences(one.tell); let k = 1; while (k < all.length && all.slice(0, k + 1).join(" ").length < 300) k++; return h("div", {}, h("p", { class: "telling" }, all.slice(0, k).join(" ")), h("details", {}, h("summary", {}, "Read more"), h("div", {}, h("p", { class: "telling" }, all.slice(k).join(" "))))); }
+const listen = (one) => ui.h("button", { class: "quiet", onclick: () => { if (telling === one) hush(); else listenTo(one); } }, telling === one ? "Stop" : "Listen");
+// The stories on the page of the thing itself. title: what that page is called, so that the name is not there twice.
+export const told = (some, title = null) => some.map((one) => { const { h } = ui; hear(one); const same = !!title && bare(plain(one.n)) === bare(plain(title)), past = one.gone || one.was; return h("section", { class: "tale" }, past ? h("h2", {}, "What was here" + (same ? "" : ": " + one.n)) : h("h2", {}, same ? one.what : one.n), past || !same ? h("p", { class: "soft" }, one.what) : null, words(one), h("div", { class: "row" }, listen(one))); });
+export const sources = (some) => some.map((one) => { const { h } = ui, day = new Date(one.read + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); return h("details", { class: "source" }, h("summary", {}, "How do we know this?"), h("div", {}, h("p", {}, some.length > 1 ? one.n + ": we read it here: " : "We read it here: ", h("a", { href: one.src.url, target: "_blank", rel: "noreferrer noopener" }, one.src.by), "."), h("blockquote", { lang: NL && /Dutch/.test(one.src.by) ? "nl" : "en" }, "“" + one.quote + "”"), h("p", { class: "soft" }, "Read on " + day + " and told in our own words." + (/Wikipedia/.test(one.src.by) ? " Text of Wikipedia: CC BY-SA 4.0." : "")))); });
+
+// The dot opens the page of the thing itself. A building can still be on its way when you come from far, so until then it is only the story.
+let waits = 0; function story({ id }) {
+  const one = byId(id); if (!one) return [ui.h("p", {}, "Still loading.")]; const thing = ui.thing(one); if (thing) return ui.PAGES[thing.kind](thing);
+  if (thing === undefined) { clearInterval(waits); const mine = ui.page(); let n = 0; waits = setInterval(() => { if (ui.page() !== mine || ++n > 50) return clearInterval(waits); if (ui.thing(one)) { clearInterval(waits); ui.render(); } }, 200); }
+  return alone(one);
+}
+// A statue, a painting on a wall, something that is gone: the dot is the place.
+function alone(one) {
+  const { h } = ui, { x, z } = one;
+  return [h("div", {}, h("h1", {}, one.n), h("p", { class: "soft" }, one.what)), one.about ? h("p", { class: "soft note" }, "The exact spot is not known. The dot is somewhere in this part of the city.") : null, ui.photo({ names: [one.n, ...(one.names ?? [])], x, z, close: false }),
+    h("section", { class: "tale" }, one.gone || one.was ? h("h2", {}, "What was here") : null, words(one), h("div", { class: "row" }, listen(one))), one.gone && !one.about ? h("button", { class: "chip in", onclick: () => ui.there(x, z) }, "What is there now") : null, ui.go(one),
+    ui.more(h("dl", {}, one.built ? ui.fact("From the year", String(one.built), "t") : null, ui.near(x, z)), one.gone ? h("p", { class: "soft" }, "This is gone. You will not see it any more.") : null, sources([one])), ui.hoodLine(x, z)];
 }
 export const item = (one, more = "") => ui.h("button", { class: "item", onclick: () => ui.show(one) }, ui.h("b", {}, one.n), ui.h("em", {}, more), ui.h("small", {}, one.what));
-// The same name with or without words such as "the" and "building".
+// The same name with or without words such as "the" and "building", so that a page does not say its name twice.
 const LOOSE = /\b(the|de|het|and|building|theat(re|er)|cinema|museum|hotel|cafe|ship|memorial|gardens?|county|city|house|kerk|church|mission|santa barbara|long beach|groningen|skate ?park|s)\b/g, bare = (key) => key.replace(LOOSE, " ").replace(/\s+/g, " ").trim() || key;
-// Only by name or address, never because something is close by.
-export function about(names, x, z) { const keys = names.filter(Boolean).map(plain); return list.filter((one) => !one.about && off(one, x, z) < 160 && [one.n, ...(one.names ?? [])].map(plain).some((a) => keys.some((b) => a === b || bare(a) === bare(b)))); }
-export const part = (names, x, z) => { const some = about(names, x, z); return some.length ? ui.h("section", {}, ui.h("h2", {}, some.length > 1 ? "Stories about this place" : "A story about this place"), some.map((one) => item(one))) : null; };
 
 // ================================================================ on the map
 

@@ -3,7 +3,7 @@
 // The planner class is copied from there; tests/same_planner.py checks that both still give the same way.
 import { Network, metresBetween } from "../network.js";
 import { estimate, matchRides, groundOf } from "../roughness.js";
-import { trafficOn, BUSY, PLACES } from "../routes.js";
+import { trafficOn, BUSY, PLACES, placesOn } from "../routes.js";
 import { MODES } from "../preferences.js";
 import { MAY } from "../network.js";
 import { FIRST_GEAR, GEAR_KINDS, NO_WHEELS, feel, fromBefore, gearOf } from "../gear.js";
@@ -34,8 +34,13 @@ const TOO_ROUGH = 32;      // what js/routes.js calls "rough" in its reasons
 const MAYBE_LOOSE = new Set(["path", "track", "bridleway"]);
 // What a sidewalk is made of when nobody wrote it down: in the Netherlands tiles, in California concrete.
 export const SIDEWALK = US ? "concrete" : "tiles";
+// A highway is not a way to go, for nobody, also not where the map says that bikes may use it: 18 pieces in Long Beach.
+// Without this a board could always go there, because the planner of the phone app takes a motorway for a footpath.
+const isHighway = (net, i) => /^motorway/.test(net.kind(i));
 class AtlasPlanner extends GuidePlanner {
+  snap(point, mode) { const net = this.network; this.main[mode] ??= net.mainPart((i) => !isHighway(net, i) && (placesOn(net, i, mode, true).length > 0 || placesOn(net, i, mode, false).length > 0)); return super.snap(point, mode); }
   weigh(i, forward, plan, strength) {
+    if (isHighway(this.network, i)) return null;
     const skate = plan.mode === "skate" && against(this.network, i, forward);
     // Asked as a bike would, the planner leaves the sidewalk, or walking. On a sidewalk a board still rolls; beside a street without one you carry it.
     const best = super.weigh(i, forward, skate ? { ...plan, mode: "bike" } : plan, strength); if (!best) return best;
