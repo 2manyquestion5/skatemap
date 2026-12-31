@@ -143,12 +143,12 @@ const costOf = (one, out) => setTimeout(() => { if (!out.isConnected || !trip) r
 
 // Choosing the start or the end (a stop is chosen in adding.js): where I am, a place you had before, by search, or a tap on the map.
 export function choose({ role }) {
-  const { h } = ui, old = ui.kept("recent-" + CITY, []).filter((s) => !trip?.stops.some((one) => Math.hypot(one.x - s.x, one.z - s.z) < 25)); return [h("h1", {}, { start: "Where do you start?", end: "Where to?" }[role]), h("p", {}, (role === "start" && trip?.lacks === "start" ? "For your route to " + trip.stops.at(-1).name + ". " : "") + "Search, or tap a spot on the map."), h("button", { class: "main", onclick: () => ui.whereIAm((me) => chosen(role, { ...me, me: true, name: "where you are" })) }, "Where I am"), role === "start" ? h("div", { class: "chips" }, [ui.middle, ui.centre()].map((s) => h("button", { class: "chip", onclick: () => chosen(role, s) }, s.name[0].toUpperCase() + s.name.slice(1)))) : null,
+  const { h } = ui, old = ui.kept("recent-" + CITY, []).filter((s) => !trip?.stops.some((one) => Math.hypot(one.x - s.x, one.z - s.z) < 25)); return [h("h1", {}, { start: "Where do you start?", end: "Where to?", plan: "Where is it?" }[role]), h("p", {}, (role === "start" && trip?.lacks === "start" ? "For your route to " + trip.stops.at(-1).name + ". " : "") + "Search, or tap a spot on the map."), role === "plan" ? null : h("button", { class: "main", onclick: () => ui.whereIAm((me) => chosen(role, { ...me, me: true, name: "where you are" })) }, "Where I am"), role === "start" ? h("div", { class: "chips" }, [ui.middle, ui.centre()].map((s) => h("button", { class: "chip", onclick: () => chosen(role, s) }, s.name[0].toUpperCase() + s.name.slice(1)))) : null,
     old.length ? h("section", {}, h("h2", {}, "Places you used before"), old.map((s) => h("button", { class: "item", onclick: () => chosen(role, s) }, h("b", {}, s.name)))) : null];
 }
 // While you ride: a route from where you are.
 const headFor = (one) => book.change("a new trip", () => ({ stops: [spotOf({ ...(me ?? one), name: "where you are", me: true }), spotOf(one, ui.nameOf(one))], when: { kind: "now" }, by: "ride", bike: null }));
-export function chosen(role, one) { if (riding && !held && role !== "start") { if (trip && !trip.lacks) book.takeMe(one, null); else headFor(one); return ui.open(null); } if (role === "start") book.startAt(one); else { if (trip) book.takeMe(one, null); else ui.takeMe(one); } ui.openTrip(true); }
+export function chosen(role, one) { if (role === "plan") return ui.planAt(one); if (riding && !held && role !== "start") { if (trip && !trip.lacks) book.takeMe(one, null); else headFor(one); return ui.open(null); } if (role === "start") book.startAt(one); else { if (trip) book.takeMe(one, null); else ui.takeMe(one); } ui.openTrip(true); }
 
 // ================================================================ the page of the trip
 

@@ -29,12 +29,15 @@ WORKS = "https://opendata.ndw.nu/planningsfeed_wegwerkzaamheden_en_evenementen.x
 AHEAD, WORKS_KEPT = timedelta(days=14), timedelta(hours=3)
 NOW = datetime.now(timezone.utc)
 
-WHAT = {"Kabels / Leidingen": "Cables and pipes", "Bouw/Takel": "Building work", "Herinrichting / onderhoud van": "Roadworks",
-        "Kappen / Snoeien": "Tree work", "Overig": "Other"}
+# The list has free text, sometimes with the name of a person or a firm in it. None of that goes online: only what kind of work it is, in our own words.
+KINDS = [(r"moving house|verhuiz", "Moving house"), (r"festival", "Festival"), (r"sport|voetbal", "Sports event"), (r"cables|kabel|leiding|glasvezel", "Cables and pipes"),
+         (r"sewers|riool|riolering", "Work on the sewers"), (r"building work|bouw|takel|sloop|woonwijk", "Building work"), (r"tree work|kappen|snoei|boom|bomen", "Tree work"),
+         (r"roadside|berm|groen", "Work on the roadside")]
 SAYS = {"Weg dicht in beide richtingen": "Road closed both ways", "Weg dicht in één richting": "Road closed one way", "Weg dicht in een richting": "Road closed one way",
         "Verminderd aantal rijstroken beschikbaar": "Less room on the road", "Parkeerverbod": "No parking", "Snelheidsbeperking": "Lower speed limit",
         "Beperking voor langzaam verkeer": "Less room for bikes and walkers",
         "Geen gevolgen voor verkeer": "Traffic is not affected"}
+OWNERS = r"(Gemeente|Provincie|Waterschap|Hoogheemraadschap|Rijkswaterstaat|ProRail)\b[\w' -]{0,40}"
 
 
 def get(address: str, **headers) -> bytes:
@@ -136,8 +139,22 @@ def said(element) -> list[str]:
     return [one.text.strip() for one in inside(element, "value") if one.text and one.text.strip()]
 
 
-def english(text: str, words: dict[str, str]) -> str:
-    return next((new + (text[len(old):].strip(" ,") and ": " + text[len(old):].strip(" ,")) for old, new in words.items() if text.startswith(old)), text)
+def kind_of(text: str, first: str) -> str:
+    """What it is, out of the free text, in our own words. Reads its own words too, so it can go over an older list again."""
+    return next((words for test, words in KINDS if re.search(test, text, re.IGNORECASE)), "Event" if first == "event" else "Roadworks")
+
+
+def meaning(text: str) -> str:
+    """What it means for you, or nothing when it is said in a way that we do not know."""
+    if known := next((new for old, new in SAYS.items() if text.startswith((old, new))), ""):
+        return known
+    return "No parking" if re.search(r"parkeer", text, re.IGNORECASE) else "Less room for bikes and walkers" if re.search(r"fiets|voetpad", text, re.IGNORECASE) else ""
+
+
+def clean(one: dict) -> dict:
+    """Without the free text. Also for the list that is online already, which is used again for some hours."""
+    return one | {"what": kind_of(one["what"], one["k"]), "says": [text for text in dict.fromkeys(meaning(text) for text in one["says"]) if text],
+                  "by": one["by"] if re.fullmatch(OWNERS, one["by"]) else ""}
 
 
 def notice(situation) -> dict | None:
@@ -167,9 +184,9 @@ def notice(situation) -> dict | None:
     periods = [one for one in periods if read_time(one[1]) > NOW and read_time(one[0]) < NOW + AHEAD][:20]
     found = {"id": situation.attrib["id"], "k": first, "at": [round(float(lon[0].text), 6), round(float(lat[0].text), 6)],
              "from": start[0].text, "to": end[0].text if end else None, "periods": periods,
-             "what": english(re.sub(r"\s+", " ", cause[0]).replace("Overig, ", ""), WHAT)[:160] if cause else "", "says": [english(text, SAYS)[:300] for text in dict.fromkeys(warns)][:3],
+             "what": cause[0] if cause else "", "says": warns[:3],
              "by": next(iter(said(inside(main, "source")[0])), "") if inside(main, "source") else ""}
-    return found | ({"closed": closed} if closed else {})
+    return clean(found) | ({"closed": closed} if closed else {})
 
 
 def notices(boxes: dict[str, list[float]]) -> dict[str, list[dict]]:
@@ -203,6 +220,9 @@ def online(city: str) -> dict:
 def main() -> None:
     packs = {path.parent.name: json.loads(path.read_text(encoding="utf-8")) for path in sorted((ROOT / "packs").glob("*/pack.json"))}
     old = {city: online(city) for city in packs}
+    for one in old.values():
+        if one.get("works"):
+            one["works"]["list"] = [clean(each) for each in one["works"]["list"]]
     # The list of works is large and changes slowly, so it is not fetched every time.
     fresh = lambda one: one.get("works") and NOW - read_time(one["works"]["made"]) < WORKS_KEPT
     works = None if all(fresh(one) for one in old.values()) else attempt("works", notices, {city: pack["box"] for city, pack in packs.items()})

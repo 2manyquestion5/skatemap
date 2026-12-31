@@ -49,6 +49,7 @@ function onItsWay(one) { const a = (one.way * Math.PI) / 180, [lon, lat] = one.a
 // ---------------------------------------------------------------- roadworks and events: now, or within a week
 
 const spans = (one) => (one.periods.length ? one.periods : [[one.from, one.to]]).map(([from, to]) => [Date.parse(from), to ? Date.parse(to) : Infinity]);
+export const spansOf = spans;
 export const isOn = (one) => spans(one).some(([from, to]) => from <= clock.when() && clock.when() < to), works = () => (clock.yearShown() !== null ? [] : now.works.filter((one) => spans(one).some(([from, to]) => to > clock.when() && from < clock.when() + 7 * 86400000)));
 export const nextSpan = (one) => spans(one).filter(([, to]) => to > clock.when()).sort((a, b) => a[0] - b[0])[0] ?? null;
 // The ones that are there now and lie on a line, within 30 metres.
