@@ -7,7 +7,7 @@ const checked = "2026-12-26", CAMS = {
   "santa-barbara": [{ id: "harbor", name: "Webcam of the harbor", at: [-119.6935, 34.4037], says: "The harbor, seen from the office of the Waterfront Department.", owner: "City of Santa Barbara", link: "https://santabarbaraca.gov/things-do/waterfront", note: "Scroll down a bit on their page. The picture can take half a minute to come." }],
   "long-beach": [{ id: "harbor", name: "Webcam of the harbor", at: [-118.19651, 33.76218], says: "Boats and the waterfront, close to the aquarium.", owner: "HDOnTap", link: "https://hdontap.com/stream/247822/long-beach-harbor-live-webcam/", note: "Their page has ads." }],
 };
-export const ICON = "M3.5 7.500h11v9h-11zM14.500 10.500l6-3v9l-6-3", all = CAMS[CITY].map((one) => { const [x, z] = toMap(...one.at); return { ...one, x, z, webcam: true }; });
+export const ICON = "M3.5 7.500h11v9h-11zM14.500 10.500l6-3v9l-6-3", all = (CAMS[CITY] ?? []).map((one) => { const [x, z] = toMap(...one.at); return { ...one, x, z, webcam: true }; });
 export function setup({ h, PAGES, takeMe }) {
   PAGES.webcam = ({ id }) => {
     const one = all.find((each) => each.id === id); if (!one) return [h("p", {}, "This webcam is not here any more.")]; lines("ring", circle(one.x, one.z, 7), "#0d0f14", 2.5);

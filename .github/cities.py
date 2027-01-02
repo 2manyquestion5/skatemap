@@ -21,7 +21,47 @@ CITIES = {
     "long-beach": {"name": "Long Beach", "crs": "EPSG:26911", "box": (-118.2495, 33.722, -118.0625, 33.887), "outline": True, "middle": (-118.1915, 33.7690), "zone": "America/Los_Angeles", "heights": "usgs", "country": "us",
                    "ept": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_LosAngeles_1_B23/", "scan": "laser scan of 2023", "trees": "list of the City of Long Beach, copied by Matt Stiles, 2024",
                    "photo": "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export?bbox={w},{s},{e},{n}&bboxSR=26911&imageSR=26911&size={px},{px}&format=jpg&f=image"},
+    # Made on 2027-01-01. Their area is described here (OURS below) and not in the harvester, which has its own chat.
+    "pasadena": {"name": "Pasadena", "crs": "EPSG:26911", "box": (-118.2005, 34.1155, -118.0635, 34.2535), "outline": True, "middle": (-118.1503, 34.1458), "zone": "America/Los_Angeles", "heights": "usgs", "country": "us",
+                 "ept": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_LosAngeles_1_B23/", "scan": "laser scan of 2023", "trees": "street trees of the City of Pasadena, 2023, and trees of OpenStreetMap", "more_trees": True,
+                 "photo": "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export?bbox={w},{s},{e},{n}&bboxSR=26911&imageSR=26911&size={px},{px}&format=jpg&f=image"},
+    "downtown-la": {"name": "Downtown LA", "crs": "EPSG:26911", "box": (-118.2765, 34.0130, -118.2205, 34.0740), "outline": True, "middle": (-118.2517, 34.0487), "zone": "America/Los_Angeles", "heights": "usgs", "country": "us",
+                    "ept": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_LosAngeles_1_B23/", "scan": "laser scan of 2023", "trees": "street trees of the City of Los Angeles, copied by Matt Stiles, 2026, and trees of OpenStreetMap", "more_trees": True, "towers": True, "around": 2000,
+                    "photo": "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export?bbox={w},{s},{e},{n}&bboxSR=26911&imageSR=26911&size={px},{px}&format=jpg&f=image"},
 }
+
+# Areas that the harvester does not know. Their downloads stay in this project, in cities/_sources/<city>.
+OURS = {
+    "pasadena": {"name": "Pasadena", "region": "north-america/us/california/socal", "outline_of": {"name": "Pasadena", "admin_level": "8"}, "buffer": 1000},
+    # No border on OpenStreetMap: Downtown and Chinatown (and 2 km around them, for the skateparks of Echo Park and Lake Street) from the neighbourhoods of the Los Angeles Times, shared by the city (CC BY 4.0).
+    "downtown-la": {"name": "Downtown LA", "region": "north-america/us/california/socal", "outline_of": {"file": "outline.geojson"}, "buffer": 2200},
+}
+
+
+def _ours():
+    """Lets read_area of the harvester find the areas above as well, without a change in that project."""
+    try:
+        import geopandas
+        import harvester.area as there
+    except ImportError:          # timetable.py and moving.py run without the harvester, and do not ask for an area
+        return
+    known = there.read_area
+
+    class Ours(there.Area):
+        @property
+        def folder(self):
+            return HERE / "cities" / "_sources" / self.id
+
+        @property
+        def core(self):
+            if "file" not in self.outline_of:
+                return there.Area.core.func(self)
+            return geopandas.GeoSeries([geopandas.read_file(self.download(self.outline_of["file"])).union_all()], crs=there.DEGREES)
+
+    there.read_area = lambda city: Ours(id=city, extra=(), **OURS[city]) if city in OURS else known(city)
+
+
+_ours()
 
 
 def outline_of(city: str, area):
@@ -34,4 +74,4 @@ def outline_of(city: str, area):
         return box
     shape = area.core.to_crs(about["crs"]).iloc[0]
     whole = shapely.union_all([shapely.Polygon(one.exterior) for one in shapely.get_parts(shape)])
-    return whole.buffer(150).intersection(box)
+    return whole.buffer(about.get("around", 150)).intersection(box)

@@ -15,6 +15,19 @@ export const FROM = {
   "gr-bus": ["OVapi, live buses and timetable", "https://gtfs.ovapi.nl", "free to use; timetable CC0, lines ODbL"],
   "gr-train": ["OVapi, timetable of NS and Arriva", "https://gtfs.ovapi.nl", "CC0, lines ODbL"],
   "gr-works": ["NDW, roadworks and events", "https://opendata.ndw.nu", "CC0"],
+  "pas-trees": ["City of Pasadena, street trees, 2023", "https://services2.arcgis.com/zNjnZafDYCAJAbN0/arcgis/rest/services/Street_ROW_Trees/FeatureServer/0", "no licence written with it"],
+  "pas-hoods": ["City of Pasadena, neighborhood associations, 2019", "https://services2.arcgis.com/zNjnZafDYCAJAbN0/arcgis/rest/services/Neighborhood_Association_Boundaries/FeatureServer/0", "no licence written with it"],
+  "pas-landmarks": ["City of Pasadena, historic monuments", "https://services2.arcgis.com/zNjnZafDYCAJAbN0/arcgis/rest/services/Historic_Monument/FeatureServer/0", "copyright of the city; may not be sold again"],
+  "pas-skate": ["City of Pasadena, La Pintoresca Park", "https://www.cityofpasadena.net/parks-and-rec/parks/la-pintoresca-park/", "public page, in our own words"],
+  "pas-bus": ["Foothill Transit, timetable", "https://www.foothilltransit.org", "the state of California marks it as an open licence"],
+  "la-trees": ["City of Los Angeles, street trees, copied by journalist Matt Stiles, 2026", "https://github.com/stiles/la-trees", "his work is MIT; the city's own terms are not written there"],
+  "la-districts": ["City of Los Angeles, business improvement districts", "https://services5.arcgis.com/7nsPwEMP38bSkCjy/arcgis/rest/services/Business_Improvement_Districts/FeatureServer/0", "terms of use of the city, not checked for publishing"],
+  "la-outline": ["Los Angeles Times, neighborhoods, shared by the City of Los Angeles", "https://services5.arcgis.com/7nsPwEMP38bSkCjy/arcgis/rest/services/LA_Times_Neighborhoods/FeatureServer/0", "CC BY 4.0"],
+  "la-landmarks": ["City of Los Angeles, historic-cultural monuments", "https://services5.arcgis.com/7nsPwEMP38bSkCjy/arcgis/rest/services/Historic_Cultural_Monuments/FeatureServer/4", "terms of use of the city, not checked for publishing"],
+  "la-pavement": ["City of Los Angeles, StreetsLA, pavement condition 2026", "https://services5.arcgis.com/7nsPwEMP38bSkCjy/arcgis/rest/services/StreetsLA_Inventory/FeatureServer/0", "no licence written with it"],
+  "la-bus": ["LADOT and Foothill Transit, timetables", "https://www.ladottransit.com", "the state of California marks them as an open licence"],
+  "la-train": ["LA Metro, timetable of the trains", "https://developer.metro.net/gtfs-schedule-data/", "public timetable, terms of Metro not checked for publishing"],
+  "la-bike": ["Metro Bike Share, live", "https://bikeshare.metro.net", "official feed for apps"],
   opensky: ["The OpenSky Network, live planes", "https://opensky-network.org", "for research and other non-commercial use"],
   "lb-bike": ["Long Beach Bike Share, live", "https://www.longbeachbikeshare.com", "official feed for apps"],
   "sb-hoods": ["City of Santa Barbara, neighborhoods", "https://gisportal.santabarbaraca.gov/hosting/rest/services/Zoning_Neighborhood/FeatureServer/0", "no licence written with it"],
@@ -47,10 +60,19 @@ export const HERE = {
   groningen: { trees: "gr-trees", houses: "bag", scan: "ahn", photo: "pdok", bike: "gr-bike", bus: "gr-bus", train: "gr-train", plane: "opensky", hoods: "cbs", bridges: "gr-bridges", works: "gr-works", more: ["commons", "panoramax"] },
   "santa-barbara": { trees: "sb-trees", houses: "osm", scan: "scan-sb", photo: "naip", bike: "sb-bike", bus: "sb-bus", train: "sb-train", plane: "opensky", hoods: "sb-hoods", more: ["commons"] },
   "long-beach": { trees: "lb-trees", houses: "osm", scan: "scan-lb", photo: "naip", bike: "lb-bike", bus: "lb-bus", hoods: "lb-hoods", pavement: "lb-pavement", more: ["commons", "lb-landmarks", "lb-repair", "lb-rules", "lb-skateparks"], rules: "lb-rules", skateparks: "lb-skateparks" },
+  pasadena: { trees: "pas-trees", houses: "osm", scan: "scan-lb", photo: "naip", bus: "pas-bus", train: "la-train", under: true, plane: "opensky", hoods: "pas-hoods", more: ["commons", "pas-landmarks"] },
+  // silent: the companies do not tell everybody where their buses are
+  "downtown-la": { trees: "la-trees", houses: "osm", scan: "scan-lb", photo: "naip", bike: "la-bike", bus: "la-bus", train: "la-train", under: true, plane: "opensky", hoods: "la-districts", pavement: "la-pavement", silent: true, more: ["commons", "la-landmarks", "la-outline"] },
 };
+// How a city says what its pavement is like: a number from 0 to 100, or a word. For the words the file has a number in the middle of each, only to sort and to colour.
+export const SCORE = { "long-beach": { year: 2020 }, "downtown-la": { year: 2026, word: (n) => (n > 70 ? "Good" : n > 40 ? "Fair" : "Poor") } };
+// What the owner of a skatepark writes about it. The one of Pasadena is not on OpenStreetMap: make/pack.py adds it (ADDED).
+export const SKATEPARK = { "La Pintoresca Skate Park": { from: "pas-skate", says: "The city says: in La Pintoresca Park, open from 6 am to 10 pm, with lights. Where in the park it is, we do not know, so the dot is in the middle." } };
 // What the website may not show, or cannot. On its page of sources, so that everybody sees what a city still keeps closed.
 export const MISSING = {
   groningen: [["Live places of buses, delays of trains, shared bikes", "These services do not answer other websites. Buses and trains drive by their timetable here."]],
   "santa-barbara": [["Most street trees", "We found no licence with the list of the city. You see only the trees that people put on OpenStreetMap."], ["Neighborhoods", "We found no licence with the list of the city."], ["Trains", "We found no licence with the timetable of Amtrak."], ["Live places of buses", "This service does not answer other websites. Buses drive by their timetable here."], ["Roadworks", "We found no open list."]],
   "long-beach": [["Most street trees", "The large list we found has no clear licence. You see only the trees that people put on OpenStreetMap."], ["Trains", "LA Metro wants every website to register before it shows the timetable of the A Line."], ["Roadworks", "We found no open list."]],
+  pasadena: [["Most street trees", "We found no clear licence with the list of the city. You see only the trees that people put on OpenStreetMap."], ["Neighborhoods and historic monuments", "We found no open licence with the lists of the city."], ["Metro buses and the A Line", "LA Metro wants every website to register before it shows its timetable."], ["Pasadena Transit", "We found no open licence with its timetable. Of the buses you see only Foothill Transit."], ["Roadworks", "We found no open list."]],
+  "downtown-la": [["Most street trees", "We found no clear licence with the list of the city. You see only the trees that people put on OpenStreetMap."], ["Districts, historic monuments and pavement", "The terms of the city do not say that we may show these lists."], ["Metro buses and trains", "LA Metro wants every website to register before it shows its timetable. You see only the buses of LADOT, such as DASH, and of Foothill Transit."], ["Live places of buses", "These services do not answer other websites. Buses drive by their timetable here."], ["Roadworks", "We found no open list."]],
 };

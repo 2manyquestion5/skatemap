@@ -12,7 +12,7 @@ export const ONLINE = true; const get = async (path) => { if (ONLINE) return dir
 
 export const KINDS = ["buses", "trains", "works", "bikes", "planes"], KEY = { buses: "bus", bikes: "bike", planes: "plane", trains: "train", works: "works" };
 // Online the buses of Groningen and Santa Barbara only have their timetable: those two services do not answer another website.
-export const told = { buses: !ONLINE || can.buses, trains: CITY === "groningen" && !ONLINE };
+export const told = { buses: ONLINE ? can.buses : !HERE[CITY].silent, trains: CITY === "groningen" && !ONLINE };
 export const has = Object.fromEntries(KINDS.map((kind) => [kind, !!HERE[CITY][KEY[kind]] && (kind === "buses" || !ONLINE || can[kind] !== false)]));
 export const on = Object.fromEntries(KINDS.map((kind) => [kind, false])), now = Object.fromEntries(KINDS.map((kind) => [kind, []])), trouble = Object.fromEntries(KINDS.map((kind) => [kind, null]));
 let changed = () => {}, timer = 0, planesAt = 0, worksAt = 0, lateAt = 0; export const whenChanged = (act) => { changed = act; };
@@ -68,9 +68,16 @@ export function clockMoved() { buses.forget(); trainLate = {}; trainsAt = lateAt
 // If the timetable of the buses has the day that is shown. Null when we have not read it.
 export const covered = () => buses.covers(cityClock().day);
 async function loadTrains() {
-  try { if (!plan) { const answer = await fetch(ROOT + "pack/trains.json"); if (!answer.ok) throw new Error("no timetable"); const got = await answer.json(); got.shapes = got.shapes.map((line) => line.map(([lon, lat, d]) => [...toMap(lon, lat), d])); plan = got; } trouble.trains = plan.days.includes(cityClock().day) ? null : "The timetable we have is too old."; } catch (error) { trouble.trains = error.message; }
+  try { if (!plan) { const answer = await fetch(ROOT + "pack/trains.json"); if (!answer.ok) throw new Error("no timetable"); const got = await answer.json(); got.shapes = got.shapes.map((line) => line.map(([lon, lat, d]) => [...toMap(lon, lat), d])); await tunnels(got.shapes); plan = got; } trouble.trains = plan.days.includes(cityClock().day) ? null : "The timetable we have is too old."; } catch (error) { trouble.trains = error.message; }
   if (told.trains) await askLate(); if (on.trains) runTrains(); changed("trains"); return now.trains;
 }
+// In a city with a metro: the points of a line that lie in a tunnel of OpenStreetMap get a mark, and a train between two of them is under the ground.
+async function tunnels(shapes) {
+  if (!HERE[CITY].under) return; const answer = await fetch(ROOT + "pack/under.json"); if (!answer.ok) return;
+  const pieces = (await answer.json()).flatMap((line) => line.map((p) => toMap(...p)).map((p, k, all) => [p, all[k + 1]]).slice(0, -1)), near = (x, z) => pieces.some(([[ax, az], [bx, bz]]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 15; });
+  for (const line of shapes) for (let k = 0; k + 1 < line.length; k++) line[k][3] = near((line[k][0] + line[k + 1][0]) / 2, (line[k][1] + line[k + 1][1]) / 2);
+}
+const below = (way, d) => way[Math.max(0, way.findIndex((p) => p[2] > d) - 1)][3] === true;
 export function along(way, d) { if (d < way[0][2] - 1 || d > way.at(-1)[2] + 1) return null; let a = 0, b = way.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (way[m][2] >= d) b = m; else a = m; } const [p, q] = [way[a], way[b]], t = q[2] > p[2] ? Math.max(0, Math.min(1, (d - p[2]) / (q[2] - p[2]))) : 0; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, Math.atan2(-(q[1] - p[1]), q[0] - p[0])]; }
 const whereIs = (s, t) => { if (t < s[0][2] - 120 || t > s.at(-1)[3] + 90) return null; if (t <= s[0][3]) return s[0][1]; for (let k = 1; k < s.length; k++) { if (t < s[k][2]) { let q = (t - s[k - 1][3]) / Math.max(1, s[k][2] - s[k - 1][3]); q = q * q * (3 - 2 * q) * 0.35 + q * 0.65; return s[k - 1][1] + (s[k][1] - s[k - 1][1]) * q; } if (t <= s[k][3]) return s[k][1]; } return s.at(-1)[1]; };
 let today = null, running = [];
@@ -78,6 +85,6 @@ let today = null, running = [];
 export function runTrains() {
   if (!on.trains || !plan || clock.still()) return (now.trains = []); const { seconds, day, before } = cityClock();
   if (today !== day) { today = day; const a = plan.days.indexOf(day), b = plan.days.indexOf(before); running = []; plan.trips.forEach((one, n) => { if (a >= 0 && one.d.includes(a)) running.push({ one, shift: 0, id: n + "/0" }); if (b >= 0 && one.d.includes(b)) running.push({ one, shift: 86400, id: n + "/1" }); }); }
-  const fresh = Date.now() - trainsAt < 900000, list = []; for (const each of running) { const { one, shift, id } = each, behind = fresh && !shift ? trainLate[one.no] : undefined; if (behind === null) continue; const goal = behind ?? 0; each.shown = each.shown === undefined || Math.abs(goal - each.shown) > 240 ? goal : each.shown + (goal - each.shown) * 0.01; const late = shift - each.shown, d = whereIs(one.s, seconds + late); if (d === null) continue; const way = plan.shapes[one.sh], p = along(way, d); if (!p || !inside(p[0], p[1])) continue; list.push({ train: true, id, x: p[0], z: p[1], d, way, trip: one, late, behind: behind ?? null, name: one.r + " to " + one.to }); } return (now.trains = list);
+  const fresh = Date.now() - trainsAt < 900000, list = []; for (const each of running) { const { one, shift, id } = each, behind = fresh && !shift ? trainLate[one.no] : undefined; if (behind === null) continue; const goal = behind ?? 0; each.shown = each.shown === undefined || Math.abs(goal - each.shown) > 240 ? goal : each.shown + (goal - each.shown) * 0.01; const late = shift - each.shown, d = whereIs(one.s, seconds + late); if (d === null) continue; const way = plan.shapes[one.sh], p = along(way, d); if (!p || !inside(p[0], p[1])) continue; list.push({ train: true, id, x: p[0], z: p[1], d, way, down: below(way, d), trip: one, late, behind: behind ?? null, name: one.r + " to " + one.to }); } return (now.trains = list);
 }
 export const trainStops = (one) => { const t = cityClock().seconds + one.late; return one.trip.s.filter((s) => s[2] >= t - 30).map((s) => [s[0], s[2] - t, s[4]]); };

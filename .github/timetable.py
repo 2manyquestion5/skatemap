@@ -1,11 +1,11 @@
 """The timetable to plan with: python make/timetable.py <city> [folder of the city] [--open]. make/renew.py does this for all cities.
---open: only what may go online, so without Amtrak and LA Metro (make/online/terms.md).
+--open: only what may go online, so without Amtrak, LA Metro and Pasadena Transit (make/online/terms.md).
 
     pack/transit.json      stops, lines, and for every trip inside the drawn city on which days and at what time it goes
     pack/transit-ids.json  which trip has which number in the live feed. Only server.py reads it
 
 Needs only pandas, so that it can also run on a timer online (make/online/timetables.yml).
-Sources: OVapi (Groningen: Qbuzz, NS, Arriva; CC0, shapes ODbL), Santa Barbara MTD, Amtrak, Long Beach Transit, LA Metro (rail only)."""
+Sources: OVapi (Groningen: Qbuzz, NS, Arriva; CC0, shapes ODbL), Santa Barbara MTD, Amtrak, Long Beach Transit, LA Metro (bus only in Pasadena and downtown LA), Pasadena Transit, LADOT, Foothill Transit."""
 import datetime
 import json
 import math
@@ -27,8 +27,11 @@ FEEDS = {
     "groningen": [("https://gtfs.ovapi.nl/nl/gtfs-nl.zip", None)],
     "santa-barbara": [("https://www.sbmtd.gov/google_transit/feed.zip", None), ("https://content.amtrak.com/content/gtfs/GTFS.zip", lambda r: r["route_type"] == "2")],
     "long-beach": [("https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/14866/google_transit.zip", None), ("https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip", None)],
+    # The first company is the one whose live places we can read, if any. The numbers of the others get a mark in front, so they never mix.
+    "pasadena": [("https://rt.pasadenatransit.net/rtt/public/utility/gtfs.aspx", None), ("https://gitlab.com/LACMTA/gtfs_bus/raw/master/gtfs_bus.zip", None), ("https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip", None), ("https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx", None)],
+    "downtown-la": [("https://gitlab.com/LACMTA/gtfs_bus/raw/master/gtfs_bus.zip", None), ("https://gitlab.com/LACMTA/gtfs_rail/raw/master/gtfs_rail.zip", None), ("https://ladotbus.com/gtfs", None), ("https://foothilltransit.rideralerts.com/myStop/GTFS-Zip.ashx", None)],
 }
-CLOSED = ("https://content.amtrak.com/", "https://gitlab.com/LACMTA/")          # not allowed on a website, or not known
+CLOSED = ("https://content.amtrak.com/", "https://gitlab.com/LACMTA/", "https://rt.pasadenatransit.net/")          # not allowed on a website, or not known
 LOCAL = HERE.parents[2] / "harvester" / "data" / "groningen" / "downloads" / "gtfs.zip"      # 230 MB, already on this computer
 
 
@@ -43,6 +46,12 @@ def feed(address: str) -> Path:
             shutil.copyfileobj(answer, out)
         kept.with_suffix(".new").replace(kept)
     return kept
+
+
+def mark_of(city: str, address: str) -> str:
+    """What stands in front of the numbers of a company, so that those of two companies never mix. Nothing for the first one."""
+    n = [one[0] for one in FEEDS[city]].index(address)
+    return f"{n}-" if n else ""
 
 
 seconds = lambda text: sum(int(a) * b for a, b in zip(text.split(":"), (3600, 60, 1)))
@@ -93,6 +102,7 @@ class Timetable:
         self.stops, self.lines, self.shapes, self.patterns, self.profiles, self.ends = [], {}, {}, {}, {}, []
 
     def add(self, address: str, wanted) -> None:
+        mark = mark_of(self.city, address)
         file = zipfile.ZipFile(feed(address))
         names = set(file.namelist())
         read = lambda name, **more: pandas.read_csv(file.open(name), dtype=str, encoding="utf-8-sig", skipinitialspace=True, **more)
@@ -138,7 +148,7 @@ class Timetable:
                     about = stops.loc[row.stop_id]
                     platform = about.get("platform_code")
                     spot[row.stop_id] = len(self.stops)
-                    self.stops.append([clean(about["stop_name"]), round(float(about["stop_lon"]), 6), round(float(about["stop_lat"]), 6), platform if isinstance(platform, str) else None, row.stop_id])
+                    self.stops.append([clean(about["stop_name"]), round(float(about["stop_lon"]), 6), round(float(about["stop_lat"]), 6), platform if isinstance(platform, str) else None, mark + row.stop_id])
             short = next((v for v in (route.get("route_short_name"), route.get("route_long_name")) if isinstance(v, str) and v), "")
             by = called.get(route.get("agency_id")) or agencies["agency_name"].iloc[0]
             line = self.lines.setdefault((short, kind_of(route["route_type"]), by, dark(route.get("route_color"))), len(self.lines))
@@ -157,7 +167,7 @@ class Timetable:
                 before = b
             profile = self.profiles.setdefault(tuple(times), len(self.profiles))
             days |= runs[trip["service_id"]]
-            pattern.append([runs[trip["service_id"]], start, profile, trip[key] if key else name])
+            pattern.append([runs[trip["service_id"]], start, profile, mark + (trip[key] if key else name)])
             made += 1
         if "shapes.txt" in names:
             some = {one[1] for one in used_shapes if one}

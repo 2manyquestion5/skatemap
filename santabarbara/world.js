@@ -5,9 +5,9 @@ import { T, scene, uniforms, renderer, eye, redraw, onFrame, move, clamp, mix, s
 import { unpack } from "./mesher-lib.js";
 import { habit, looks, lying, dayOf } from "./seasons.js";
 
-const known = ["groningen", "santa-barbara", "long-beach"], asked = "santa-barbara";
+const known = ["groningen", "santa-barbara", "long-beach", "pasadena", "downtown-la"], asked = "santa-barbara";
 export const CITY = known.includes(asked) ? asked : (() => { try { const last = localStorage.getItem("atlas3-city"); return known.includes(last) ? last : known[0]; } catch { return known[0]; } })();
-export const CITIES = { groningen: "Groningen", "santa-barbara": "Santa Barbara", "long-beach": "Long Beach" }, ROOT = "packs/" + CITY + "/";
+export const CITIES = { groningen: "Groningen", "santa-barbara": "Santa Barbara", "long-beach": "Long Beach", pasadena: "Pasadena", "downtown-la": "Downtown LA" }, ROOT = "packs/" + CITY + "/";
 const need = async (name) => { const answer = await fetch(ROOT + name); if (!answer.ok) throw new Error(name + " is not there"); return answer; };
 export const [index, far] = await Promise.all([need("index.json").then((r) => r.json()), need("far.bin").then(unpack)]);
 export const SIDE = index.side, BOX = index.box, sorts = index.sorts, NL = index.country === "nl";
@@ -170,7 +170,9 @@ export function waterMesh(shape) { const one = new T.DataTexture(new Uint8Array(
 let beyond = null; const farMap = await picture("far.webp"), [tall, wide1] = [farMap.image.height * 8, farMap.image.width * 8];
 for (const [i, j] of index.squares) { const one = { i, j, name: i + "_" + j, x: i * SIDE, z: j * SIDE, cx: (i + 0.5) * SIDE, cz: (j + 0.5) * SIDE, slot: -1, state: "far" }; squares.set(one.name, one); }
 for (const one of squares.values()) { const high = (c, r) => ground(one.x + (c / FAR_STEPS) * SIDE, one.z + (r / FAR_STEPS) * SIDE); one.far = landMesh(one.x, one.z, SIDE, FAR_STEPS, farMap, null, [BOX[0], BOX[1], wide1, tall], high); lightEdges(one.far.geometry, FAR_STEPS, SIDE, high); parts.land.add(one.far); }
-{ const under = new T.Mesh(new T.CircleGeometry(60000, 64).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: NL ? "#a9b48c" : "#4f7f90" })); let low = 0; for (const v of far.ground) if (v / 20 < low) low = v / 20; under.position.y = NL ? -9 : Math.min(-1.5, low - 0.5); scene.add(under); beyond = under; }
+// What lies beyond the map: the sea, or for a city without one just dry ground, as low as the lowest street.
+const INLAND = CITY === "pasadena" || CITY === "downtown-la";
+{ const under = new T.Mesh(new T.CircleGeometry(60000, 64).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: NL ? "#a9b48c" : INLAND ? "#b3a88d" : "#4f7f90" })); let low = INLAND ? Infinity : 0; for (const v of far.ground) if (v / 20 < low) low = v / 20; under.position.y = NL ? -9 : INLAND ? low - 0.5 : Math.min(-1.5, low - 0.5); scene.add(under); beyond = under; }
 
 // ---------------------------------------------------------------- trees
 

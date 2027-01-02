@@ -10,7 +10,7 @@ const inRing = (ring, x, z) => { let yes = false; for (let i = 0, j = ring.lengt
 
 // about: { names, x, z, ring, close }. close: may a photo from the street nearby be shown? Not for a home, because nobody asked who lives there.
 export function find(list, { names = [], x, z, ring = null, close = true }) {
-  const keys = names.filter(Boolean).map(plain).filter((k) => k.length > 2), spot = { x, z }, exact = list.filter((one) => !one.near && away(one, spot) < 160 && (one.key && keys.includes(one.key) || ring && one.b && inRing(ring, one.x, one.z))).sort((a, b) => away(a, spot) - away(b, spot)); if (exact.length) return { photo: exact[0], exact: true };
+  const keys = names.filter(Boolean).map(plain).filter((k) => k.length > 2), spot = { x, z }, exact = list.filter((one) => !one.near && away(one, spot) < (one.story ? 1500 : 160) && (one.key && keys.includes(one.key) || ring && one.b && inRing(ring, one.x, one.z))).sort((a, b) => away(a, spot) - away(b, spot)); if (exact.length) return { photo: exact[0], exact: true };
   const near = close ? list.filter((one) => one.near && away(one, spot) < 45).sort((a, b) => away(a, spot) - away(b, spot))[0] : null; return near ? { photo: near, exact: false, metres: Math.round(away(near, spot)) } : null;
 }
 const year = (text) => { const m = /(\d{4})-(\d\d)-(\d\d)/.exec(text ?? ""); return m ? new Date(+m[1], m[2] - 1, +m[3], 12).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : /(1[89]|20)\d\d/.exec(text ?? "")?.[0] ?? "date not known"; };

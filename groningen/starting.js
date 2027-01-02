@@ -28,7 +28,7 @@
     if (shown === kind) return; shown = kind; says.textContent = title; wait.querySelector("#stuck")?.remove();
     const box = document.createElement("div"); box.id = "stuck"; box.setAttribute("role", "status"); for (const line of lines.filter(Boolean)) { const p = document.createElement("p"); p.textContent = line; box.append(p); } const row = document.createElement("div"); row.append(...buttons); box.append(row); wait.append(box);
     if (kind === "away") return; const now = new URLSearchParams(location.search).get("city"), other = document.createElement("p"); other.textContent = "Or open another city:"; const cities = document.createElement("div");
-    for (const [id, name] of local ? [["groningen", "Groningen"], ["santa-barbara", "Santa Barbara"], ["long-beach", "Long Beach"]] : []) if (id !== now) { const to = button(name, () => { try { localStorage.setItem("atlas3-city", id); } catch { /* the address is enough */ } location.search = "?city=" + id; }); to.className = "quiet"; cities.append(to); }
+    for (const [id, name] of local ? [["groningen", "Groningen"], ["santa-barbara", "Santa Barbara"], ["long-beach", "Long Beach"], ["pasadena", "Pasadena"], ["downtown-la", "Downtown LA"]] : []) if (id !== now) { const to = button(name, () => { try { localStorage.setItem("atlas3-city", id); } catch { /* the address is enough */ } location.search = "?city=" + id; }); to.className = "quiet"; cities.append(to); }
     if (cities.childElementCount) box.append(other, cities); const what = document.createElement("pre"); what.id = "stuckwhy"; what.textContent = details(); box.append(what);
   }
   async function look() {

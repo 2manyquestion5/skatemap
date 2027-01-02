@@ -16,7 +16,7 @@ for (const one of [body, stripe]) for (let k = 0; k < MOST; k++) one.setColorAt(
 function drawTrains() {
   const list = live.runTrains(), big = clamp(eye.far / 420, 1, 5); let n = 0;
   for (const one of list) { const [cars, main, line] = LOOK[one.trip.by] ?? LOOK.ARR, [first, last] = [one.way[0][2], one.way.at(-1)[2]]; one.y = height(one.x, one.z) + 4 * big;
-    for (let k = 0; k < cars && n < MOST; k++) { const back = one.d - (k + 0.5) * LONG * big, p = live.along(one.way, back < first ? Math.min(last, one.d + (k + 0.5) * LONG * big) : back); if (!p || !inside(p[0], p[1])) continue; dummy.position.set(p[0], height(p[0], p[1]) + 0.3, p[1]); dummy.rotation.set(0, p[2], 0); dummy.scale.setScalar(big); dummy.updateMatrix(); for (const part of [body, stripe, glass, under]) part.setMatrixAt(n, dummy.matrix); body.setColorAt(n, tint.set(main)); stripe.setColorAt(n, tint.set(line)); n++; } }
+    for (let k = 0; k < cars && n < MOST; k++) { const back = one.d - (k + 0.5) * LONG * big, p = live.along(one.way, back < first ? Math.min(last, one.d + (k + 0.5) * LONG * big) : back); if (!p || !inside(p[0], p[1])) continue; dummy.position.set(p[0], height(p[0], p[1]) + 0.3, p[1]); dummy.rotation.set(0, p[2], 0); dummy.scale.setScalar(big); dummy.updateMatrix(); for (const part of [body, stripe, glass, under]) part.setMatrixAt(n, dummy.matrix); body.setColorAt(n, tint.set(one.down ? "#a9afb9" : main)); stripe.setColorAt(n, tint.set(one.down ? "#7d8592" : line)); n++; } }
   for (const part of [body, stripe, glass, under]) { part.count = n; part.visible = n > 0; part.instanceMatrix.needsUpdate = true; if (part.instanceColor) part.instanceColor.needsUpdate = true; } return n > 0;
 }
 

@@ -92,8 +92,8 @@ export async function markStreets(list) {
 }
 export const rides = (await store.all("rides")).filter((ride) => ride.points?.length > 1).sort((a, b) => a.started - b.started);
 const here = () => rides.filter(({ points: [p] }) => p.lng > west && p.lng < east && p.lat > south && p.lat < north);
-// The city of Long Beach gave its streets a score from 0 to 100 for cracks and wear. For cars, from 2020: so it moves our guess a bit, and never what somebody measured or wrote down.
-const worn = CITY === "long-beach" ? await get("condition").catch(() => ({})) : {}, byWear = (score) => Math.max(-0.5, Math.min(1.5, ((70 - score) / 40) * 1.2));
+// Long Beach gave its streets a score from 0 to 100 for cracks and wear, Los Angeles a word (Good, Fair, Poor). For cars: so it moves our guess a bit, and never what somebody measured or wrote down.
+const worn = CITY === "long-beach" || CITY === "downtown-la" ? await get("condition").catch(() => ({})) : {}, byWear = (score) => Math.max(-0.5, Math.min(1.5, ((70 - score) / 40) * 1.2));
 // Where nobody wrote down the paving: as rough as other streets of that kind in this city, and a bit more, because we do not know. A guess is never better than
 // good asphalt (3), and never so bad (6) that it closes a street. The state stays "unknown".
 // Your rides as you say they were (ridedata.js). What the app tells about them uses these; the recordings stay as they are in "rides".

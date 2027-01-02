@@ -28,7 +28,8 @@ export function rideToShare(ride, all = ends()) {
 }
 const fixToShare = ({ kind, sort, city, name, what, at: spot, guess, said, date, pieces: parts }) => JSON.parse(JSON.stringify({ kind, sort, city, name, what, at: spot, guess, said, date, pieces: parts }));
 // The list of reports is of all cities together, so the place itself says which city it is. Null when it is in none of them.
-const MIDDLES = { groningen: [6.57, 53.22], "santa-barbara": [-119.70, 34.42], "long-beach": [-118.19, 33.77] }, cityOf = (spot) => Object.keys(MIDDLES).find((id) => metresBetween(MIDDLES[id], spot) < 30000) ?? null;
+const MIDDLES = { groningen: [6.57, 53.22], "santa-barbara": [-119.70, 34.42], "long-beach": [-118.19, 33.77], pasadena: [-118.13, 34.16], "downtown-la": [-118.25, 34.04] },
+  cityOf = (spot) => { const [id, far] = Object.keys(MIDDLES).map((one) => [one, metresBetween(MIDDLES[one], spot)]).sort((a, b) => a[1] - b[1])[0]; return far < 30000 ? id : null; };       // the closest one: downtown LA and Pasadena are only 16 km apart
 const reportToShare = (one) => ({ id: one.id, city: cityOf(one.at), date: new Date(one.made).toISOString().slice(0, 10), at: one.at, place: one.place, street: one.street, accuracy: one.accuracy, late: one.late, sort: one.sort ?? undefined, missing: one.missing ?? undefined, thing: one.thing?.name, what: one.what, bad: one.bad, grounds: (one.grounds ?? []).map(({ ground, colour, laid }) => ({ ground, colour, laid })), note: one.note, photos: [] }), spotToShare = ({ id, what, at: spot, name, note }) => ({ id, city: CITY, what, at: spot, name, note });
 const secret = (fix) => fix.secret || !!known.all().find((s) => s.id === fix.key)?.secret, spotsOf = (fix) => [fix.at, fix.said?.at, ...(fix.pieces ?? []).map((p) => p.slice(0, 2))].filter(Boolean);
 const place = ([lng, lat]) => lat.toFixed(5) + ", " + lng.toFixed(5);

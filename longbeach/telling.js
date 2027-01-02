@@ -2,7 +2,7 @@
 // Where you are is only compared with the stories here in this page. It is never saved and never sent, so only voices that live on the device itself may speak.
 
 import { sound } from "./pictures.js";
-import { CITY, NL, ROOT, toMap, inside, height } from "./world.js";
+import { CITY, NL, ROOT, toMap, squareAt, height } from "./world.js";
 import { network } from "./app/js/guide/city.js";
 
 const plain = (s) => String(s).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(), $ = (id) => document.getElementById(id);
@@ -16,7 +16,7 @@ const reachOf = (one) => one.reach ?? 55, off = (one, x, z) => Math.hypot(one.x 
 
 export async function setup(given) {
   ui = given; heard = new Set(ui.kept("heard-" + CITY, [])); shown = ui.kept("stories", true); mode = MODES.includes(ui.kept("sound", "off")) ? ui.kept("sound", "off") : "off"; Object.assign(ui.PAGES, { story }); $("sound").onclick = () => setMode(MODES[(MODES.indexOf(mode) + 1) % 3]); look(); synth?.getVoices();
-  try { const got = await (await fetch("stories/" + CITY + ".json")).json(); list = got.map((one) => { const [x, z] = toMap(...one.at); return { ...one, x, z, name: one.n, story: true }; }).filter((one) => inside(one.x, one.z)); tourOf = null; ui.changed(true); } catch (error) { console.error(error); }
+  try { const got = await (await fetch("stories/" + CITY + ".json")).json(); list = got.map((one) => { const [x, z] = toMap(...one.at); return { ...one, x, z, name: one.n, story: true }; }).filter((one) => squareAt(one.x, one.z)); tourOf = null; ui.changed(true); } catch (error) { console.error(error); }
 }
 
 // ================================================================ the page of a story, and the way to it from a place

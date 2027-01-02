@@ -3,7 +3,7 @@
 import * as store from "./app/js/store.js";
 import * as address from "./address.js";
 
-export const VERSION = "2026-12-31";      // make/publish.py puts the day of publishing here
+export const VERSION = "2027-01-02";      // make/publish.py puts the day of publishing here
 const KINDS = { broken: ["Something is broken", "What did you do, and what happened?"], idea: ["I have an idea", "What would make it better for you?"] };
 let list = []; const save = () => store.keep("atlas-feedback", list);
 let ui = null;

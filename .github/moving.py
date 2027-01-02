@@ -4,7 +4,7 @@
     pack/trains.json   every train through the city: its line on the map, its stops and times
     pack/stops.json    bus stops with their lines, and pack/trips.json where a bus is going
 
-Sources: OVapi (Groningen, CC0, shapes ODbL), Santa Barbara MTD, Amtrak, LA Metro. Where a train is between two stops is worked out from the times."""
+Sources: OVapi (Groningen, CC0, shapes ODbL), Santa Barbara MTD, Amtrak, Long Beach Transit, LA Metro, Pasadena Transit, LADOT, Foothill Transit. Where a train is between two stops is worked out from the times."""
 import csv
 import datetime
 import json
@@ -19,7 +19,7 @@ import shapely
 from pyproj import Transformer
 
 from cities import CITIES, HERE
-from timetable import DAYS, FEEDS, feed
+from timetable import CLOSED, DAYS, FEEDS, feed, mark_of
 
 OVAPI, (MTD, AMTRAK), (LBT, METRO) = FEEDS["groningen"][0][0], [one[0] for one in FEEDS["santa-barbara"]], [one[0] for one in FEEDS["long-beach"]]
 EDGE = 2500
@@ -113,7 +113,21 @@ class Moving:
         last = max((max(one["d"]) for one in out), default=-1)
         self.save("trains", {"days": [day.strftime("%Y%m%d") for day in self.days[:last + 1]], "shapes": shapes, "trips": out})
 
-    def buses(self, address: str) -> None:
+    def buses(self, *addresses: str) -> None:
+        """All bus companies of a city together. Stops of two companies stay two stops, because each has its own numbers."""
+        stops, lines, known = [], {}, {"heads": [], "routes": {}, "trips": {}}
+        for address in addresses:
+            mark, (more, colours, trips) = mark_of(self.city, address), self.buses_of(address)
+            stops += [{**one, "id": "_".join(mark + part for part in one["id"].split("_"))} for one in more]
+            lines = {**colours, **lines}
+            start = len(known["heads"])
+            known["heads"] += trips["heads"]
+            known["routes"] |= {mark + key: one for key, one in trips["routes"].items()}
+            known["trips"] |= {mark + key: [line, head + start] for key, (line, head) in trips["trips"].items()}
+        self.save("stops", {"until": self.days[-1].strftime("%Y%m%d"), "lines": lines, "stops": stops})
+        self.save("trips", known)
+
+    def buses_of(self, address: str) -> tuple[list, dict, dict]:
         read = self.open(address)
         routes = read("routes.txt")
         routes = routes[routes["route_type"].astype(int).isin([3, *range(700, 800)])].set_index("route_id")
@@ -140,12 +154,12 @@ class Moving:
                 same["id"] += "_" + one["id"]
                 same["lines"] = sorted({*same["lines"], *one["lines"]}, key=lambda v: (len(v), v))
         out = list(merged.values())
-        self.save("stops", {"until": self.days[-1].strftime("%Y%m%d"), "lines": {line: dark(one) for line, one in colour.items()}, "stops": out})
         heads = sorted(set(trips["trip_headsign"].fillna("")))
         number, key = {one: n for n, one in enumerate(heads)}, "realtime_trip_id" if "realtime_trip_id" in trips else "trip_id"
         used = trips.dropna(subset=[key])
-        self.save("trips", {"heads": heads, "routes": {r: name[r] for r in set(trips["route_id"])}, "trips": {row[0]: [name[row[1]], number[row[2] if isinstance(row[2], str) else ""]] for row in used[[key, "route_id", "trip_headsign"]].itertuples(index=False)}})
+        known = {"heads": heads, "routes": {r: name[r] for r in set(trips["route_id"])}, "trips": {row[0]: [name[row[1]], number[row[2] if isinstance(row[2], str) else ""]] for row in used[[key, "route_id", "trip_headsign"]].itertuples(index=False)}}
         print(f"  {len(out)} stops, {len(used)} trips")
+        return out, {line: dark(one) for line, one in colour.items()}, known
 
 
 def dark(colour: str) -> str:
@@ -160,13 +174,17 @@ if __name__ == "__main__":
     made = Moving(words[0], Path(words[1]).resolve() if len(words) > 1 else HERE / "cities" / words[0])
     if "--open" in sys.argv and made.city != "groningen":
         (made.folder / "pack" / "trains.json").unlink(missing_ok=True)
-        made.buses(MTD if made.city == "santa-barbara" else LBT)
+        made.buses(*[one[0] for one in FEEDS[made.city] if not one[0].startswith(CLOSED)])
     elif made.city == "groningen":
         made.trains(OVAPI, lambda r: r["route_type"] == "2")
         made.buses(OVAPI)
     elif made.city == "santa-barbara":
         made.trains(AMTRAK, lambda r: r["route_type"] == "2", "AMTK")
         made.buses(MTD)
-    else:
+    elif made.city == "long-beach":
         made.trains(METRO, lambda r: r["route_long_name"].str.contains("A Line"), "METRO")
         made.buses(LBT)
+    else:
+        # Metrolink also stops at Union Station, but its timetable does not say along which line a train drives.
+        made.trains(METRO, lambda r: r["route_type"].isin(["0", "1"]), "METRO")
+        made.buses(*[one for one in (one[0] for one in FEEDS[made.city]) if one != METRO])

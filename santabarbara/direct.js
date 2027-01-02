@@ -2,7 +2,7 @@
 // The answers are the same as those of server.py: buses, bikes, stop/<numbers>, late, works. The roadworks come from the website itself, which gets them every few hours.
 import { CITY, ROOT, index } from "./world.js";
 
-const BIKES = { "long-beach": "https://www.longbeachbikeshare.com/opendata/", "santa-barbara": "https://gbfs.bcycle.com/bcycle_santabarbara/" }, BUSES = { "long-beach": "https://gtfs-rt.lbt.vontascloud.com/TMGTFSRealTimeWebService/" };
+const BIKES = { "long-beach": "https://www.longbeachbikeshare.com/opendata/", "santa-barbara": "https://gbfs.bcycle.com/bcycle_santabarbara/", "downtown-la": "https://gbfs.bcycle.com/bcycle_lametro/" }, BUSES = { "long-beach": "https://gtfs-rt.lbt.vontascloud.com/TMGTFSRealTimeWebService/" };
 export const can = { buses: CITY in BUSES, bikes: CITY in BIKES, planes: false, works: CITY === "groningen" };
 const kept = new Map(); async function ask(address, seconds, how = "json") { const old = kept.get(address); if (old && Date.now() - old.at < seconds * 1000) return old.got; const got = fetch(address, { referrerPolicy: "no-referrer", credentials: "omit" }).then((r) => { if (!r.ok) throw new Error("no answer"); return r[how](); }); kept.set(address, { at: Date.now(), got }); return got; }
 
