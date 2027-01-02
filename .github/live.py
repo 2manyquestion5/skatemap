@@ -1,17 +1,14 @@
-"""Fetches what changes during the day, for every city in packs/: rain, wind, roadworks and events.
+"""Fetches the roadworks and events on the streets of Groningen. The weather comes from atlas.py.
 
 Runs on GitHub (workflows/site.yml), so that a phone only ever talks to the site itself. Writes live/<city>.json.
 What cannot be fetched now is taken from the version that is online, and is null when that is not there either.
 
-Rain: KNMI, CC BY 4.0. Wind, and rain when KNMI is busy: Open-Meteo.com, CC BY 4.0, free for sites without advertising. Roadworks and events: NDW, CC0.
-Try it: uv run --no-project --with h5py python .github/live.py
+Roadworks and events: NDW, CC0. Try it: python .github/live.py
 """
 
 import gzip
 import io
 import json
-import math
-import os
 import re
 import time
 import urllib.error
@@ -21,10 +18,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-# KNMI's public key for everybody, from developer.dataplatform.knmi.nl/open-data-api. Works until 1 August 2027.
-# An own free key is more reliable: put it in the repository's secrets as KNMI_KEY.
-EVERYBODY = "eyJvcmciOiI1ZTU1NGUxOTI3NGE5NjAwMDEyYTNlYjEiLCJpZCI6IjUzYTg1ZDBhMmQ5YzRkYzJiYWNlNzQ4NTQ2Zjk4ODExIiwiaCI6Im11cm11cjEyOCJ9"
-RADAR = "https://api.dataplatform.knmi.nl/open-data/v1/datasets/radar_forecast/versions/2.0/files"
+# What is fetched: west, south, east, north.
+BOXES = {"groningen": [6.44778, 53.09721, 6.78752, 53.32195]}
 WORKS = "https://opendata.ndw.nu/planningsfeed_wegwerkzaamheden_en_evenementen.xml.gz"
 AHEAD, WORKS_KEPT = timedelta(days=14), timedelta(hours=3)
 NOW = datetime.now(timezone.utc)
@@ -41,7 +36,7 @@ OWNERS = r"(Gemeente|Provincie|Waterschap|Hoogheemraadschap|Rijkswaterstaat|ProR
 
 
 def get(address: str, **headers) -> bytes:
-    for wait in (10, 30):            # the public key of KNMI is shared by everybody, and sometimes busy
+    for wait in (10, 30):            # sometimes busy
         try:
             return ask(address, headers)
         except urllib.error.HTTPError as error:
@@ -62,67 +57,6 @@ def stamp(when: datetime) -> str:
 
 def read_time(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
-
-
-# ---------------------------------------------------------------- rain
-
-def radar():
-    import h5py
-    key = {"Authorization": os.environ.get("KNMI_KEY") or EVERYBODY}
-    newest = json.loads(get(RADAR + "?maxKeys=1&orderBy=created&sorting=desc", **key))["files"][0]["filename"]
-    return h5py.File(io.BytesIO(get(json.loads(get(f"{RADAR}/{newest}/url", **key))["temporaryDownloadUrl"])))
-
-
-def pixel(lon: float, lat: float) -> tuple[int, int]:
-    """Row and column in the radar picture: polar stereographic, true at 60 degrees north, pixels of 1 km."""
-    a, b = 6378.137, 6356.752
-    e = math.sqrt(1 - (b / a) ** 2)
-    t = lambda phi: math.tan(math.pi / 4 - phi / 2) / ((1 - e * math.sin(phi)) / (1 + e * math.sin(phi))) ** (e / 2)
-    true = math.radians(60)
-    m = math.cos(true) / math.sqrt(1 - (e * math.sin(true)) ** 2)
-    rho = a * m * t(math.radians(lat)) / t(true)
-    x, y = rho * math.sin(math.radians(lon)), -rho * math.cos(math.radians(lon))
-    return math.floor(-y - 3650), math.floor(x)
-
-
-def rain(file, box: list[float]) -> dict | None:
-    """Hundredths of a millimetre per 5 minutes, for a grid of about 1 km over the city, rows from south to north."""
-    west, south, east, north = box
-    cols, rows = math.ceil((east - west) * 111.32 * math.cos(math.radians(south))), math.ceil((north - south) * 111.32)
-    start = datetime.strptime(file["image1"].attrs["image_datetime_valid"].decode(), "%d-%b-%Y;%H:%M:%S.%f").replace(tzinfo=timezone.utc)
-    cells = [pixel(west + (c + 0.5) * (east - west) / cols, south + (r + 0.5) * (north - south) / rows) for r in range(rows) for c in range(cols)]
-    count = int(file["overview"].attrs["number_image_groups"][0])
-    steps = []
-    for n in range(1, count + 1):
-        picture = file[f"image{n}/image_data"][()]
-        if not all(0 <= r < picture.shape[0] and 0 <= c < picture.shape[1] for r, c in cells):
-            return None
-        values = [int(picture[r, c]) for r, c in cells]
-        if any(value >= 65534 for value in values):      # the radar does not see this place
-            return None
-        steps.append(values if any(values) else 0)
-    return {"start": stamp(start), "step": 5, "box": box, "cols": cols, "rows": rows, "by": "KNMI", "sums": steps}
-
-
-def rougher(pack: dict) -> dict:
-    """When KNMI does not answer: one forecast for the whole city, per 15 minutes."""
-    lon, lat = pack["middle"]
-    said = json.loads(get(f"https://api.open-meteo.com/v1/forecast?latitude={lat:.2f}&longitude={lon:.2f}"
-                          "&minutely_15=precipitation&forecast_minutely_15=13&timezone=UTC"))["minutely_15"]
-    return {"start": said["time"][0] + ":00Z", "step": 15, "box": pack["box"], "cols": 1, "rows": 1, "by": "Open-Meteo",
-            "sums": [[round((value or 0) * 100)] for value in said["precipitation"]]}
-
-
-def recent(found: dict | None) -> dict | None:
-    return found if found and found["by"] == "KNMI" and NOW - read_time(found["start"]) < timedelta(minutes=40) else None
-
-
-# ---------------------------------------------------------------- wind
-
-def wind(middle: list[float]) -> dict:
-    said = json.loads(get(f"https://api.open-meteo.com/v1/forecast?latitude={middle[1]:.2f}&longitude={middle[0]:.2f}"
-                          "&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&forecast_hours=6&timezone=UTC"))["hourly"]
-    return {"start": said["time"][0] + ":00Z", "speed": said["wind_speed_10m"], "gust": said["wind_gusts_10m"], "from": said["wind_direction_10m"]}
 
 
 # ---------------------------------------------------------------- roadworks and events
@@ -218,25 +152,19 @@ def online(city: str) -> dict:
 
 
 def main() -> None:
-    packs = {path.parent.name: json.loads(path.read_text(encoding="utf-8")) for path in sorted((ROOT / "packs").glob("*/pack.json"))}
-    old = {city: online(city) for city in packs}
+    old = {city: online(city) for city in BOXES}
     for one in old.values():
         if one.get("works"):
             one["works"]["list"] = [clean(each) for each in one["works"]["list"]]
     # The list of works is large and changes slowly, so it is not fetched every time.
     fresh = lambda one: one.get("works") and NOW - read_time(one["works"]["made"]) < WORKS_KEPT
-    works = None if all(fresh(one) for one in old.values()) else attempt("works", notices, {city: pack["box"] for city, pack in packs.items()})
-    file = attempt("rain", radar)
+    works = None if all(fresh(one) for one in old.values()) else attempt("works", notices, BOXES)
     (ROOT / "live").mkdir(exist_ok=True)
-    for city, pack in packs.items():
-        content = {"format": 1, "made": stamp(NOW),
-                   "rain": (attempt("rain", rain, file, pack["box"]) if file else None) or recent(old[city].get("rain")) or attempt("rain", rougher, pack),
-                   "wind": attempt("wind", wind, pack["middle"]) or old[city].get("wind"),
-                   "works": {"made": stamp(NOW), "list": works[city]} if works else old[city].get("works")}
+    for city in BOXES:
+        content = {"format": 1, "made": stamp(NOW), "works": {"made": stamp(NOW), "list": works[city]} if works else old[city].get("works")}
         text = json.dumps(content, ensure_ascii=False, separators=(",", ":"))
         (ROOT / "live" / f"{city}.json").write_text(text, encoding="utf-8")
-        print(f"{city}: {len(text) / 1000:.0f} kB, rain {content['rain']['by'] if content['rain'] else 'no'}, wind {'yes' if content['wind'] else 'no'}, "
-              f"{len((content['works'] or {}).get('list', []))} works and events")
+        print(f"{city}: {len(text) / 1000:.0f} kB, {len((content['works'] or {}).get('list', []))} works and events")
 
 
 if __name__ == "__main__":
