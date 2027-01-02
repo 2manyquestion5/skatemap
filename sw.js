@@ -14,7 +14,7 @@ self.addEventListener("install", (event) => event.waitUntil(
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (event) => {
   const { url, method } = event.request;
-  if (method !== "GET" || !url.startsWith(self.registration.scope) || /\/(packs|live|city|groningen|longbeach|santabarbara)\//.test(url)) return;
+  if (method !== "GET" || !url.startsWith(self.registration.scope) || /\/(packs|live|city|groningen|longbeach|santabarbara|pasadena|downtownla)\//.test(url)) return;
   event.respondWith((async () => {
     const cache = await caches.open(KEPT);
     try {

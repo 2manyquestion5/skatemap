@@ -13,8 +13,25 @@ import { GEAR_KINDS } from "./gear.js";
 
 const STORES = ["rides", "spots", "choices", "routes", "settings", "ideas", "motion", "photos", "reports"];
 
+// Some browsers refuse to keep anything, for instance Safari with "Block All Cookies" on. Then everything works from
+// memory, until the page closes. Only for a refusal: with any other error there may be something saved, so that stays an error.
+export let lasting = true;
+const memory = new Map(STORES.map((name) => [name, new Map()]));
+const inMemory = (name) => {
+  const items = memory.get(name), sorted = () => [...items.keys()].sort();
+  const inside = (range, id) => (typeof range === "string" ? id === range : range.includes(id));
+  return {
+    get: (id) => ({ result: structuredClone(items.get(id)) }),
+    getAll: (range) => ({ result: sorted().filter((id) => !range || inside(range, id)).map((id) => structuredClone(items.get(id))) }),
+    put: (item) => { items.set(item.id, structuredClone(item)); return { result: item.id }; },
+    delete: (range) => { for (const id of sorted()) if (inside(range, id)) items.delete(id); return {}; },
+  };
+};
+
 const opened = new Promise((resolve, reject) => {
-  const request = indexedDB.open("skatemap", 6);
+  const refused = (error) => { if (error?.name !== "SecurityError") return reject(error); lasting = false; resolve(null); };
+  let request;
+  try { request = indexedDB.open("skatemap", 6); } catch (error) { return refused(error); }
   request.onupgradeneeded = () => {
     for (const name of STORES) {
       if (!request.result.objectStoreNames.contains(name)) {
@@ -27,12 +44,13 @@ const opened = new Promise((resolve, reject) => {
     request.result.onversionchange = () => request.result.close();
     resolve(request.result);
   };
-  request.onerror = () => reject(request.error);
+  request.onerror = () => refused(request.error);
   request.onblocked = () => reject(new Error("skatemap is open in another tab. Close it and reload."));
 });
 
 async function run(name, mode, action) {
   const database = await opened;
+  if (!database) return action(inMemory(name)).result;
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(name, mode);
     const request = action(transaction.objectStore(name));
@@ -46,7 +64,9 @@ export const save = (name, item) => run(name, "readwrite", (store) => store.put(
 export const remove = (name, id) => run(name, "readwrite", (store) => store.delete(id));
 
 // The blocks of a ride are called <ride>-00000 and up; "." is the character after "-".
-export const removeMotion = (ride) => run("motion", "readwrite", (store) => store.delete(IDBKeyRange.bound(ride + "-", ride + ".")));
+const blocksOf = (ride) => IDBKeyRange.bound(ride + "-", ride + ".");
+export const motionOf = (ride) => run("motion", "readonly", (store) => store.getAll(blocksOf(ride)));
+export const removeMotion = (ride) => run("motion", "readwrite", (store) => store.delete(blocksOf(ride)));
 
 export async function readSetting(id, otherwise) {
   const found = await run("settings", "readonly", (store) => store.get(id));
@@ -70,8 +90,8 @@ export function keep(id, value) {
   saveSetting(id, value).catch((error) => trouble.tell(error));
 }
 export const ready = () => (begun ??= (async () => {
-  await takeOver();
-  await takeOldSpots();
+  await opened;
+  if (lasting) { await takeOver(); await takeOldSpots(); }      // without storage there is nothing from before
   for (const { id, value } of await all("settings")) kept.set(id, value);
   done = true;
 })());
@@ -94,6 +114,13 @@ const HERE_ONLY = ["guide-moved", "guide-photos-moved", "place"];   // about thi
 // Puts everything in, or nothing at all: lists is { store: [item, ...] }.
 async function putAll(lists) {
   const database = await opened;
+  if (!database) {
+    for (const [name, items] of Object.entries(lists)) {
+      const store = inMemory(name);
+      for (const item of items) store.put(name === "settings" && JOIN[item.id] ? { id: item.id, value: JOIN[item.id](store.get(item.id).result?.value, item.value) } : item);
+    }
+    return;
+  }
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORES, "readwrite");
     transaction.oncomplete = resolve;

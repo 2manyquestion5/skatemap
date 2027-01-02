@@ -13,7 +13,7 @@ for (const one of (await store.all("photos").catch(() => [])).sort((a, b) => a.a
 // Until December 2026 photos of a spot or a place were kept in a store of their own, by where they lay. They are copied once, and that store stays as it was.
 export const placeRef = ({ x, z }) => "at/" + CITY + "/" + Math.round(x / 3) + "/" + Math.round(z / 3);
 const old = () => new Promise((done) => { const ask = indexedDB.open("atlas-photos", 1); ask.onupgradeneeded = () => ask.result.createObjectStore("photos", { keyPath: "id" }).createIndex("at", "at"); ask.onerror = () => done(null); ask.onsuccess = () => { const db = ask.result, get = db.transaction("photos").objectStore("photos").getAll(); get.onsuccess = () => { db.close(); done(get.result); }; get.onerror = () => { db.close(); done(null); }; }; });
-if (!store.read("atlas-photos-moved", false)) {
+if (store.lasting && !store.read("atlas-photos-moved", false)) {
   const had = await old(), here = new Set([...all.values()].flat().map((one) => one.id)); let fine = !!had;
   for (const { id, at, blob, when } of had ?? []) { if (here.has("old/" + id)) continue; const one = { id: "old/" + id, ref: "at/" + at, blob, added: Date.parse(when) || 0, date: when }; try { await store.save("photos", one); put(one); } catch { fine = false; } }
   if (fine) store.keep("atlas-photos-moved", true);
